@@ -133,7 +133,7 @@
 .credit-list-filters select:focus, .credit-as-of:focus-within { border-color: #5d8b73; box-shadow: 0 0 0 3px rgba(47,109,83,.08); outline: 0; }
 .credit-list-filters .icon-button:disabled { cursor: wait; opacity: .65; }
 .credit-list { overflow-x: auto; }
-.credit-list-row { display: grid; grid-template-columns: 225px 145px 130px 120px 130px 165px 140px 100px 130px 18px; align-items: center; gap: 10px; width: 100%; min-width: 1510px; padding: 18px 14px; color: #2d4036; background: #fff; border-bottom: 1px solid #e9ede9; font-size: 11px; }
+.credit-list-row { display: grid; grid-template-columns: minmax(185px,1.55fr) minmax(115px,1fr) minmax(120px,.95fr) minmax(105px,.9fr) minmax(110px,.9fr) minmax(145px,1.15fr) minmax(125px,1fr) 90px minmax(145px,1.1fr) 16px; align-items: center; gap: 8px; width: 100%; min-width: 1250px; padding: 18px 12px; color: #2d4036; background: #fff; border-bottom: 1px solid #e9ede9; font-size: 11px; }
 .credit-list-row:last-child { border-bottom: 0; }
 .credit-list-row > span:not(:first-child) { position: relative; }
 .credit-list-row > span:not(:first-child)::before { position: absolute; top: 50%; left: -6px; width: 1px; height: 46px; background: #edf0ed; content: ''; transform: translateY(-50%); }
@@ -147,6 +147,7 @@
 .credit-list-row strong, .credit-list-row small { display: block; }
 .credit-list-row strong { overflow: hidden; color: #21372c; font-size: 11px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .credit-list-row small { margin-top: 5px; overflow: hidden; color: #87928b; font-size: 8.5px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.credit-list-row small.credit-list-source { width: max-content; max-width: 100%; margin-top: 3px; padding: 2px 5px; color: #2d654b; background: #edf6f0; border-radius: 4px; font-weight: 800; }
 .credit-list-money { display: flex; min-width: 0; flex-direction: column; align-items: flex-end; text-align: right; }
 .credit-list-money strong { font: 700 12.5px 'Manrope'; }
 .credit-list-money.due strong { color: #2f6d53; }
@@ -160,7 +161,10 @@
 .credit-list-payable.due_soon { background: #fff7ea; border-left-color: #d28a2f; }
 .credit-list-payable.due_soon strong { color: #8a5a1e; }
 .credit-list-status { display: flex; justify-content: center; }
-.credit-list-settle-action { display: flex; justify-content: flex-end; }
+.credit-list-settle-action { display: flex; align-items: stretch; justify-content: flex-end; flex-direction: column; gap: 5px; }
+.card-edit-transactions-button { display: inline-flex; min-height: 27px; align-items: center; justify-content: center; gap: 5px; padding: 5px 8px; border: 1px solid #d8e1db; border-radius: 7px; color: #35654f; background: #f6faf7; font-size: 8px; font-weight: 800; cursor: pointer; }
+.card-edit-transactions-button:hover { border-color: #8cac9a; background: #edf6f0; }
+.card-edit-transactions-button:focus-visible { outline: 3px solid rgba(47,109,83,.18); outline-offset: 1px; }
 .card-pay-due-button { display: inline-flex; min-height: 34px; align-items: center; justify-content: center; gap: 6px; padding: 7px 10px; border: 1px solid #d4ded8; border-radius: 8px; color: #637168; background: #f5f7f5; font-size: 8px; font-weight: 800; line-height: 1.2; text-align: center; cursor: pointer; }
 .card-pay-due-button.ready { border-color: #a9bec9; color: #355f73; background: #edf4f7; }
 .card-pay-due-button.needs-deposit { border-color: #e7cfaa; color: #8b5b20; background: #fff7e9; }
@@ -181,6 +185,26 @@
 .credit-list-state .secondary-button { margin-top: 5px; }
 .history-status.open { color: #9e6827; background: #fbf0df; }
 .credit-balance-settlement-modal { width: min(650px,100%); }
+.credit-transaction-edit-modal { width: min(720px,100%); }
+.credit-transaction-edit-modal .modal-head p:last-child { max-width: 560px; margin: 6px 0 0; color: #74837b; font-size: 10px; line-height: 1.5; }
+.credit-edit-state { display: flex; min-height: 150px; align-items: center; justify-content: center; flex-direction: column; gap: 7px; margin: 18px 24px; color: #7f8a83; font-size: 10px; text-align: center; }
+.credit-edit-state strong { color: #23382d; font-size: 12px; }
+.credit-edit-transaction-select { display: grid; gap: 6px; margin: 20px 24px 12px; color: #617068; font-size: 9px; font-weight: 800; }
+.credit-edit-transaction-select select { width: 100%; height: 42px; padding: 0 11px; border: 1px solid #d9e1dc; border-radius: 9px; color: #2b3f34; background: #fff; font-size: 10px; }
+.credit-edit-locked-summary { display: grid; grid-template-columns: repeat(3,1fr); gap: 1px; margin: 0 24px 14px; overflow: hidden; border: 1px solid #dfe6e1; border-radius: 9px; background: #dfe6e1; }
+.credit-edit-source-context { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 0 24px 12px; padding: 11px 13px; border: 1px solid #d5e5da; border-radius: 9px; background: #f2f8f4; color: #748179; font-size: 8px; text-transform: uppercase; }
+.credit-edit-source-context strong { display: block; overflow: hidden; margin-top: 4px; color: #234333; font-size: 10px; text-overflow: ellipsis; text-transform: none; white-space: nowrap; }
+.credit-edit-locked-summary > span { min-width: 0; padding: 11px 12px; color: #78847d; background: #f5f7f5; font-size: 8px; }
+.credit-edit-locked-summary strong, .credit-edit-locked-summary small { display: block; }
+.credit-edit-locked-summary strong { overflow: hidden; margin: 4px 0; color: #283c31; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.credit-edit-locked-summary small { color: #9a6b2e; font-size: 7px; font-weight: 800; text-transform: uppercase; }
+.credit-edit-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 24px; }
+.credit-edit-fields label { display: grid; align-content: start; gap: 6px; color: #5d6d64; font-size: 9px; font-weight: 700; }
+.credit-edit-fields label.span-2 { grid-column: span 2; }
+.credit-edit-fields input, .credit-edit-fields textarea { width: 100%; padding: 10px 11px; border: 1px solid #d8e1db; border-radius: 9px; color: #263b30; background: #fff; font: inherit; font-weight: 500; outline: none; }
+.credit-edit-fields input:focus, .credit-edit-fields textarea:focus, .credit-edit-transaction-select select:focus { border-color: #5d8b73; box-shadow: 0 0 0 3px rgba(47,109,83,.08); }
+.credit-edit-fields .account-field-help { color: #849088; font-size: 8px; font-weight: 500; }
+@media(max-width:650px){.credit-edit-fields{grid-template-columns:1fr}.credit-edit-fields label.span-2{grid-column:auto}.credit-edit-source-context,.credit-edit-locked-summary{grid-template-columns:1fr}}
 .credit-balance-settlement-modal .modal-head p:last-child { max-width: 520px; margin: 6px 0 0; color: #74837b; font-size: 10px; line-height: 1.5; }
 .credit-settlement-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 22px 24px; overflow: hidden; border: 1px solid var(--line); border-radius: 11px; background: var(--line); }
 .credit-settlement-summary > span { display: grid; gap: 6px; padding: 15px; color: #738078; background: #fff; font-size: 9px; }

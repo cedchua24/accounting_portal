@@ -1657,6 +1657,20 @@ const financialAccountKinds = [
   ['credit_card', 'Credit card'],
 ];
 
+function defaultFinancialAccountName(kind) {
+  return {
+    cash: 'Cash Account',
+    bank_account: 'Bank Account',
+    checking_account: 'Checking Account',
+    credit_card: 'Credit Card',
+    e_wallet: 'E-Wallet',
+  }[kind] || 'Financial Account';
+}
+
+function isGeneratedFinancialAccountName(name, kind) {
+  return String(name || '').trim().toLowerCase() === defaultFinancialAccountName(kind).toLowerCase();
+}
+
 function financialApplicationUsage(application = {}) {
   const key = `${application.code || ''} ${application.name || ''}`.toLowerCase().replaceAll(/[^a-z0-9]+/g, ' ');
   if (key.includes('balance adjustment')) return 'adjustment';
@@ -1682,6 +1696,8 @@ function canUseFinancialApplication(application, form) {
 
 function financialAccountForm(account, applicationTypes = []) {
   const kind = account.kind || '';
+  const accountHolderId = account.account_holder == null ? '' : String(account.account_holder);
+  const storedName = String(account.name || '').trim();
   const applicationValues = (account.application_ids || account.applications || []).map(item => {
     if (typeof item === 'number' || (typeof item === 'string' && /^\d+$/.test(item))) return String(item);
     if (item?.application_id != null) return String(item.application_id);
@@ -1692,9 +1708,9 @@ function financialAccountForm(account, applicationTypes = []) {
   const accessibleBranches = account.accessible_branches || account.accessibleBranches || [];
   const branchIds = Array.isArray(account.branch_ids) ? account.branch_ids : accessibleBranches.map(branch => branch.id);
   const form = {
-    name: account.name || '',
+    name: accountHolderId && isGeneratedFinancialAccountName(storedName, kind) ? '' : storedName,
     account_number: '',
-    account_holder: account.account_holder == null ? '' : String(account.account_holder),
+    account_holder: accountHolderId,
     description: account.description || '',
     kind,
     financial_institution_id: account.financial_institution_id == null ? '' : String(account.financial_institution_id),
@@ -2071,13 +2087,31 @@ function FinancialAccountEditPage({ accountId, onBack, onSaved, initialKind = ''
 
   const submit = async event => {
     event.preventDefault();
-    setSaving(true);
     setError('');
     setFieldErrors({});
     const creditCard = form.kind === 'credit_card';
     const cash = form.kind === 'cash';
+    const effectiveName = form.name.trim() || defaultFinancialAccountName(form.kind);
+    const validationErrors = {};
+    if (!form.name.trim() && !form.account_holder) validationErrors.name = ['Enter an account name or select an account holder.'];
+    if (!form.kind) validationErrors.kind = ['Select an account type.'];
+    if (form.currency.trim().length !== 3) validationErrors.currency = ['Enter a three-letter currency code.'];
+    if (!cash && !form.financial_institution_id) validationErrors.financial_institution_id = ['Select a financial institution.'];
+    if (isCreate && !cash && !form.account_number.trim()) validationErrors.account_number = ['Enter the account number.'];
+    if (creditCard && form.credit_limit === '') validationErrors.credit_limit = ['Enter the credit limit.'];
+    if (creditCard && !form.statement_day) validationErrors.statement_day = ['Enter the statement day.'];
+    if (creditCard && !form.due_day) validationErrors.due_day = ['Enter the due day.'];
+    if (form.branch_ids.length === 0) validationErrors.branch_ids = ['Select at least one branch.'];
+    if (Object.keys(validationErrors).length > 0) {
+      setFieldErrors(validationErrors);
+      setError('Complete the highlighted required fields before saving.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    setSaving(true);
     const payload = {
-      name: form.name.trim(),
+      name: effectiveName,
       account_holder: form.account_holder ? Number(form.account_holder) : null,
       description: form.description.trim() || null,
       kind: form.kind,
@@ -2104,9 +2138,9 @@ function FinancialAccountEditPage({ accountId, onBack, onSaved, initialKind = ''
         const ledgerCode = `FA-${crypto.randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase()}`;
         createdLedger = await accountingApi.createChartAccount({
           code: ledgerCode,
-          name: form.name.trim(),
+          name: effectiveName,
           type: creditCard ? 'liability' : 'asset',
-          description: `Dedicated ledger for financial account: ${form.name.trim()}`,
+          description: `Dedicated ledger for financial account: ${effectiveName}`,
           is_postable: true,
           is_active: true,
         });
@@ -2136,23 +2170,20 @@ function FinancialAccountEditPage({ accountId, onBack, onSaved, initialKind = ''
   const isCreditCard = form.kind === 'credit_card';
   const isCash = form.kind === 'cash';
   const selectedInstitution = institutions.find(item => String(item.id) === String(form.financial_institution_id));
-  const accountDisplayPreview = [selectedInstitution?.name, form.name.trim()].filter(Boolean).join(' · ');
-  const canSubmit = form.name.trim() && form.currency.trim().length === 3
-    && form.kind
-    && (isCash || (form.financial_institution_id && (!isCreate || form.account_number.trim())))
-    && (!isCreditCard || (form.credit_limit !== '' && form.statement_day && form.due_day))
-    && form.branch_ids.length > 0;
-
+  const selectedAccountHolder = userAccounts.find(item => String(item.id) === String(form.account_holder));
+  const previewName = form.name.trim() || selectedAccountHolder?.name || defaultFinancialAccountName(form.kind);
+  const accountIdentityLabel = form.name.trim() || selectedAccountHolder?.name || defaultFinancialAccountName(form.kind);
+  const accountDisplayPreview = [selectedInstitution?.name, form.name.trim() || selectedAccountHolder?.name].filter(Boolean).join(' · ');
   return <main className="content inner-page account-edit-page">
     <AppLink href={backHref || (isCreate ? pagePath('accounts') : pagePath('accounts', accountId))} className="back-button"><ArrowLeft size={16}/>{isCreate && initialKind === 'credit_card' ? 'Credit cards' : isCreate ? 'Financial accounts' : 'Account details'}</AppLink>
-    <div className="title-row"><div><p className="eyebrow">ACCOUNT SETUP</p><h1>{isCreate && initialKind === 'credit_card' ? 'Add credit card' : isCreate ? 'Create financial account' : 'Edit financial account'}</h1><p>{isCreate && initialKind === 'credit_card' ? 'Add a card, assign its holder, and configure its statement cycle.' : isCreate ? 'Initialize a financial account and choose which branches can use it.' : `Update identity, accounting, access, and transaction settings for ${account.name}.`}</p></div><span className={`edit-status-pill ${form.is_active ? 'active' : 'inactive'}`}>{form.is_active ? 'Active account' : 'Inactive account'}</span></div>
+    <div className="title-row"><div><p className="eyebrow">ACCOUNT SETUP</p><h1>{isCreate && initialKind === 'credit_card' ? 'Add credit card' : isCreate ? 'Create financial account' : 'Edit financial account'}</h1><p>{isCreate && initialKind === 'credit_card' ? 'Add a card, assign its holder, and configure its statement cycle.' : isCreate ? 'Initialize a financial account and choose which branches can use it.' : `Update identity, accounting, access, and transaction settings for ${accountIdentityLabel}.`}</p></div><span className={`edit-status-pill ${form.is_active ? 'active' : 'inactive'}`}>{form.is_active ? 'Active account' : 'Inactive account'}</span></div>
     {error && <div className="account-save-message error" role="alert"><CircleHelp size={18}/><span><strong>We couldn’t save these changes</strong>{error}</span><button onClick={() => setError('')} aria-label="Dismiss error"><X size={15}/></button></div>}
-    <form className="account-edit-layout" onSubmit={submit}>
+    <form className="account-edit-layout" onSubmit={submit} noValidate>
       <div className="account-edit-sections">
         <section className="panel account-edit-section">
           <div className="account-edit-heading"><span><Landmark size={19}/></span><div><h2>Account identity</h2><p>The name and banking details employees see when selecting this account.</p></div></div>
           <div className="account-form-grid">
-            <label className="span-2">Account name<input name="name" value={form.name} onChange={update} maxLength="255" placeholder="e.g. Checking Account or Platinum Master" required/><small className="account-field-help">Enter only the account product or purpose. Do not repeat the financial institution.{accountDisplayPreview && <> It will appear as <strong>{accountDisplayPreview}</strong>.</>}</small>{issue('name')}</label>
+            <label className="span-2">Account name <small>(optional when a holder is selected)</small><input name="name" value={form.name} onChange={update} maxLength="255" placeholder="Optional nickname, e.g. Payroll or Platinum Master"/><small className="account-field-help">Use this only when the account needs a nickname. Otherwise, the holder identifies the account.{accountDisplayPreview && <> It will appear as <strong>{accountDisplayPreview}</strong>.</>}</small>{issue('name')}</label>
             <label>Account type<select name="kind" value={form.kind} onChange={update} disabled={isCreate && Boolean(initialKind)} required><option value="">Select account type</option>{financialAccountKinds.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>{issue('kind')}</label>
             <label>Currency<input name="currency" value={form.currency} maxLength="3" placeholder="PHP" disabled required/>{issue('currency')}</label>
             <label>Financial institution<select name="financial_institution_id" value={form.financial_institution_id} onChange={update} disabled={isCash} required={!isCash}><option value="">{isCash ? 'Not required for cash' : 'Select institution'}</option>{institutions.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>{issue('financial_institution_id')}</label>
@@ -2193,11 +2224,11 @@ function FinancialAccountEditPage({ accountId, onBack, onSaved, initialKind = ''
       </div>
 
       <aside className="panel account-edit-sidebar">
-        <div className="account-edit-preview"><span className="account-logo history-logo" style={{background: normalizeAccount({...account, name: form.name, kind: form.kind}).color}}>{(form.name || 'Account').split(/\s+/).map(part => part[0]).join('').slice(0,2).toUpperCase()}</span><div><small>FINANCIAL ACCOUNT</small><strong>{form.name || 'Unnamed account'}</strong><span>{humanize(form.kind)} · {form.currency.toUpperCase()}</span></div></div>
+        <div className="account-edit-preview"><span className="account-logo history-logo" style={{background: normalizeAccount({...account, name: previewName, kind: form.kind}).color}}>{previewName.split(/\s+/).map(part => part[0]).join('').slice(0,2).toUpperCase()}</span><div><small>FINANCIAL ACCOUNT</small><strong>{previewName}</strong><span>{humanize(form.kind)} · {form.currency.toUpperCase()}</span></div></div>
         <div className="edit-review-list"><span>Account number<strong>{form.account_number ? (isCreate ? 'Ready to encrypt' : 'New number entered') : maskedNumber}</strong></span><span>Branch access<strong>{form.branch_ids.length} branch{form.branch_ids.length === 1 ? '' : 'es'}</strong></span><span>Applications<strong>{form.applications.length || 'Unrestricted'}</strong></span><span>Receipts / payments<strong>{form.usable_for_receipts ? 'Yes' : 'No'} / {form.usable_for_payments ? 'Yes' : 'No'}</strong></span></div>
         <label className="account-active-toggle"><input type="checkbox" name="is_active" checked={form.is_active} onChange={update}/><span><strong>Account is active</strong><small>Inactive accounts remain in history but cannot be used for new transactions.</small></span></label>
         {issue('is_active')}
-        <button type="submit" className="primary-button wide account-save-button" disabled={!canSubmit || saving}>{saving ? <><RefreshCw className="spin" size={16}/>{isCreate && initialKind === 'credit_card' ? 'Creating credit card…' : isCreate ? 'Creating account…' : 'Saving changes…'}</> : <><Save size={16}/>{isCreate && initialKind === 'credit_card' ? 'Create credit card' : isCreate ? 'Create financial account' : 'Save account details'}</>}</button>
+        <button type="submit" className="primary-button wide account-save-button" disabled={saving}>{saving ? <><RefreshCw className="spin" size={16}/>{isCreate && initialKind === 'credit_card' ? 'Creating credit card…' : isCreate ? 'Creating account…' : 'Saving changes…'}</> : <><Save size={16}/>{isCreate && initialKind === 'credit_card' ? 'Create credit card' : isCreate ? 'Create financial account' : 'Save account details'}</>}</button>
         <AppLink href={backHref || (isCreate ? pagePath('accounts') : pagePath('accounts', accountId))} className="text-button wide" disabled={saving}>Cancel</AppLink>
         <p className="account-security-note"><ShieldCheck size={14}/>Account numbers are encrypted and only the last four digits are returned by the API.</p>
       </aside>
@@ -2832,6 +2863,92 @@ function CreditCardDepositDialog({ cards, initialCardId = '', initialAmount = ''
   </form></div>;
 }
 
+function CreditCardTransactionEditDialog({ card, onClose, onUpdated }) {
+  const [transactions, setTransactions] = useState([]);
+  const [selectedId, setSelectedId] = useState('');
+  const [form, setForm] = useState({ payment_date: '', due_date: '', memo: '' });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+
+  useEffect(() => {
+    let current = true;
+    setLoading(true);
+    accountingApi.creditCardTransactions(card.id)
+      .then(response => {
+        if (!current) return;
+        const charges = Array.isArray(response) ? response : response?.data || [];
+        setTransactions(charges);
+        if (charges[0]) setSelectedId(String(charges[0].id));
+      })
+      .catch(requestError => current && setError(requestError.message || 'Credit-card transactions could not be loaded.'))
+      .finally(() => current && setLoading(false));
+    return () => { current = false; };
+  }, [card.id]);
+
+  const selected = transactions.find(item => String(item.id) === String(selectedId));
+  useEffect(() => {
+    if (!selected) return;
+    setForm({
+      payment_date: selected.payment_date || '',
+      due_date: selected.due_date || '',
+      memo: selected.memo || '',
+    });
+    setError('');
+    setFieldErrors({});
+  }, [selectedId, selected]);
+
+  const valid = Boolean(selected && form.payment_date && (!form.due_date || form.due_date >= form.payment_date));
+  const update = event => {
+    const { name, value } = event.target;
+    setForm(current => ({ ...current, [name]: value }));
+    setFieldErrors(current => ({ ...current, [name]: undefined }));
+    setError('');
+  };
+  const issue = name => {
+    const value = fieldErrors[name];
+    return value ? <small className="account-field-error">{Array.isArray(value) ? value[0] : value}</small> : null;
+  };
+  const submit = async event => {
+    event.preventDefault();
+    if (!valid || saving) return;
+    setSaving(true);
+    setError('');
+    setFieldErrors({});
+    try {
+      const result = await accountingApi.updateCreditCardTransaction(card.id, selected.id, {
+        payment_date: form.payment_date,
+        due_date: form.due_date || null,
+        memo: form.memo.trim() || null,
+      });
+      onUpdated(result?.data || result);
+    } catch (requestError) {
+      const details = requestError.details || {};
+      setFieldErrors(details);
+      setError(Object.values(details).flat()[0] || requestError.message || 'The transaction could not be updated.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && !saving && onClose()}><form className="modal credit-transaction-edit-modal" onSubmit={submit}>
+    <div className="modal-head"><div><p className="eyebrow">EDIT CREDIT-CARD CHARGE</p><h2>Edit transaction</h2><p>The original posting will be reversed and replaced so the accounting audit trail remains complete.</p></div><button type="button" className="icon-button" onClick={onClose} disabled={saving}><X size={19}/></button></div>
+    {error && <div className="payment-form-error card-deposit-error" role="alert"><CircleHelp size={16}/><span>{error}</span></div>}
+    {loading ? <div className="credit-edit-state"><RefreshCw className="spin" size={20}/><span>Loading transactions…</span></div> : transactions.length === 0 ? <div className="credit-edit-state"><ReceiptText size={20}/><strong>No editable transactions</strong><span>This card has no active posted charges. Settled or voided charges cannot be edited.</span></div> : <>
+      <label className="credit-edit-transaction-select">Transaction<select value={selectedId} onChange={event => setSelectedId(event.target.value)} disabled={saving}>{transactions.map(item => <option key={item.id} value={item.id}>{item.payment_date} · {money(item.amount, item.currency || card.currency)} · {item.reference || item.number}</option>)}</select></label>
+      <div className="credit-edit-source-context"><span>PO number<strong>{selected.purchase_order_number || '—'}</strong></span><span>Branch<strong>{selected.branch_name || 'Company-wide'}</strong></span></div>
+      <div className="credit-edit-locked-summary"><span>Amount<strong>{money(selected.amount, selected.currency || card.currency)}</strong><small>Locked</small></span><span>Installments<strong>{selected.installment_count || 1}</strong><small>Locked</small></span><span>Reference<strong>{selected.reference || '—'}</strong><small>Locked</small></span></div>
+      <div className="credit-edit-fields">
+        <label>Transaction date <b>*</b><input name="payment_date" type="date" value={form.payment_date} onChange={update} required/>{issue('payment_date')}</label>
+        <label>First due date <small>Optional</small><input name="due_date" type="date" min={form.payment_date} value={form.due_date} onChange={update}/>{form.due_date && form.due_date < form.payment_date && <small className="account-field-error">Due date cannot be before the transaction date.</small>}{issue('due_date')}</label>
+        <label className="span-2">Details <small>Optional</small><textarea name="memo" rows="3" value={form.memo} onChange={update} placeholder="What was this card transaction for?"/>{issue('memo')}</label>
+      </div>
+    </>}
+    <div className="modal-actions"><button type="button" className="text-button" onClick={onClose} disabled={saving}>Cancel</button><button type="submit" className="primary-button" disabled={!valid || saving}>{saving ? <><RefreshCw className="spin" size={15}/>Saving correction…</> : <><Save size={15}/>Save changes</>}</button></div>
+  </form></div>;
+}
+
 function CreditCardsPage({ view = 'list' }) {
   const today = useMemo(() => new Date().toLocaleDateString('en-CA'), []);
   const [cards, setCards] = useState([]);
@@ -2854,6 +2971,7 @@ function CreditCardsPage({ view = 'list' }) {
   const [settlementExpenseItemId, setSettlementExpenseItemId] = useState('');
   const [settlementExpenseItems, setSettlementExpenseItems] = useState([]);
   const [settlementExpenseLoading, setSettlementExpenseLoading] = useState(false);
+  const [editCard, setEditCard] = useState(null);
 
   useEffect(() => {
     let current = true;
@@ -3036,7 +3154,7 @@ function CreditCardsPage({ view = 'list' }) {
             }
           };
           return <AppLink href={pagePath('credit-cards', card.id, { asOf })} className={`credit-list-row status-${status.toLowerCase()}`} key={card.id} role="row" aria-label={`View ${identity.accountName} details`}>
-            <span className="credit-list-identity" role="cell"><i><CreditCard size={17}/></i><span><strong>{identity.accountName}</strong><small>{identity.institutionName} · {identity.accountNumber} · {card.currency || 'PHP'}</small></span></span>
+            <span className="credit-list-identity" role="cell"><i><CreditCard size={17}/></i><span><strong>{identity.accountName}</strong><small>{identity.institutionName} · {identity.accountNumber} · {card.currency || 'PHP'}</small>{card.source_purchase_order_number && <small className="credit-list-source">{card.source_purchase_order_number} · {card.source_branch_name || 'Company-wide'}</small>}</span></span>
             <span className="credit-list-holder" role="cell"><strong>{identity.accountHolderName}</strong><small>Linked account holder</small></span>
             <span className="credit-list-money" role="cell"><strong>{money(card.outstanding_balance, card.currency)}</strong><small>{utilization.toFixed(0)}% of {money(card.credit_limit, card.currency)} limit</small></span>
             <span className="credit-list-money due" role="cell"><strong>{money(card.amount_due, card.currency)}</strong><small>{(card.unpaid_statements || []).length} open statement{(card.unpaid_statements || []).length === 1 ? '' : 's'}</small></span>
@@ -3044,7 +3162,7 @@ function CreditCardsPage({ view = 'list' }) {
             <span className={`credit-list-payable ${status.toLowerCase()}`} role="cell"><strong>{nearestDueDate ? calendarDate(nearestDueDate) : '—'}</strong><small>{Number(nearestPayable) > 0 ? `${money(nearestPayable, card.currency)} · ${dueCopy}` : dueCopy}</small></span>
             <span className="credit-list-money available" role="cell"><strong>{money(card.available_credit, card.currency)}</strong><small>{card.next_closing_date ? `Closes ${calendarDate(card.next_closing_date)}` : 'No closing date'}</small></span>
             <span className="credit-list-status" role="cell"><em className={`due-status ${status.toLowerCase()}`}>{dueStatusLabels[status] || humanize(status)}</em></span>
-            <span className="credit-list-settle-action" role="cell"><span role="button" tabIndex={amountDue > 0 ? 0 : -1} aria-disabled={amountDue <= 0} className={`card-pay-due-button ${canPayDue ? 'ready' : amountDue > 0 ? 'needs-deposit' : 'disabled'}`} onClick={performAction} onKeyDown={event => { if ((event.key === 'Enter' || event.key === ' ') && amountDue > 0) performAction(event); }}>{canPayDue && <ArrowLeftRight size={13}/>} {!canPayDue && amountDue > 0 && <Banknote size={13}/>} {actionLabel}</span></span>
+            <span className="credit-list-settle-action" role="cell"><span role="button" tabIndex="0" className="card-edit-transactions-button" onClick={event => { event.preventDefault(); event.stopPropagation(); setEditCard(card); }} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); setEditCard(card); } }}><Pencil size={12}/>Edit transactions</span><span role="button" tabIndex={amountDue > 0 ? 0 : -1} aria-disabled={amountDue <= 0} className={`card-pay-due-button ${canPayDue ? 'ready' : amountDue > 0 ? 'needs-deposit' : 'disabled'}`} onClick={performAction} onKeyDown={event => { if ((event.key === 'Enter' || event.key === ' ') && amountDue > 0) performAction(event); }}>{canPayDue && <ArrowLeftRight size={13}/>} {!canPayDue && amountDue > 0 && <Banknote size={13}/>} {actionLabel}</span></span>
             <ChevronRight className="credit-list-chevron" size={17} aria-hidden="true"/>
           </AppLink>;
         })}
@@ -3061,6 +3179,7 @@ function CreditCardsPage({ view = 'list' }) {
         setRefreshVersion(version => version + 1);
       }}
     />}
+    {editCard && <CreditCardTransactionEditDialog card={editCard} onClose={() => setEditCard(null)} onUpdated={transaction => { setEditCard(null); setDepositNotice(`${transaction.number || 'The transaction'} was corrected. The old posting was reversed and balances were recalculated.`); setRefreshVersion(version => version + 1); }}/>} 
     {settleTarget && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && !settling && setSettleTarget(null)}><form className="modal credit-balance-settlement-modal" onSubmit={confirmSettlement}>
       <div className="modal-head"><div><p className="eyebrow">PAY FROM DEPOSIT BALANCE</p><h2>Pay {money(settlementTotal, settleTarget.currency)}?</h2><p>Record one card payment and optionally allocate an included interest or penalty amount to expense.</p></div><button type="button" className="icon-button" onClick={() => setSettleTarget(null)} disabled={settling}><X size={19}/></button></div>
       {settlementError && <div className="payment-form-error card-deposit-error" role="alert"><CircleHelp size={16}/><span>{settlementError}</span></div>}
@@ -4025,6 +4144,9 @@ function LoanDetailPage({ loanId, onBack }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [paymentInstallment, setPaymentInstallment] = useState(null);
+  const [dueDateEdit, setDueDateEdit] = useState(null);
+  const [dueDateSaving, setDueDateSaving] = useState(false);
+  const [dueDateError, setDueDateError] = useState('');
   const [refreshVersion, setRefreshVersion] = useState(0);
   useEffect(() => {
     let current = true; setLoading(true); setError('');
@@ -4037,6 +4159,30 @@ function LoanDetailPage({ loanId, onBack }) {
   const cancel = async () => {
     if (!window.confirm('Cancel this loan? This is only allowed before any payments are recorded.')) return;
     try { await accountingApi.cancelLoan(loanId); setRefreshVersion(value => value + 1); } catch (requestError) { setError(loanErrorMessage(requestError, 'Loan could not be cancelled.')); }
+  };
+  const openDueDateEdit = installment => {
+    setDueDateEdit({ ...installment, new_due_date: String(installment.due_date || '').slice(0, 10), reason: '' });
+    setDueDateError('');
+  };
+  const saveDueDate = async event => {
+    event.preventDefault();
+    if (!dueDateEdit?.new_due_date || !dueDateEdit.reason.trim() || dueDateSaving) return;
+    setDueDateSaving(true);
+    setDueDateError('');
+    try {
+      const response = await accountingApi.updateLoanInstallment(loanId, dueDateEdit.id, {
+        due_date: dueDateEdit.new_due_date,
+        reason: dueDateEdit.reason.trim(),
+        as_of_date: asOf,
+      });
+      setLoan(response.loan || response?.data?.loan);
+      setDueDateEdit(null);
+    } catch (requestError) {
+      const validationMessage = requestError.details && Object.values(requestError.details).flat()[0];
+      setDueDateError(validationMessage || requestError.message || 'The due date could not be updated.');
+    } finally {
+      setDueDateSaving(false);
+    }
   };
   if (loading) return <main className="content inner-page"><AppLink href={pagePath('loans')} className="back-button"><ArrowLeft size={16}/>Back to loans</AppLink><section className="panel transaction-state"><RefreshCw className="spin" size={22}/><strong>Loading loan…</strong></section></main>;
   if (error && !loan) return <main className="content inner-page"><AppLink href={pagePath('loans')} className="back-button"><ArrowLeft size={16}/>Back to loans</AppLink><section className="panel transaction-state error-state"><CircleHelp size={22}/><strong>Unable to load loan</strong><span>{error}</span></section></main>;
@@ -4130,7 +4276,7 @@ function LoanDetailPage({ loanId, onBack }) {
 <span>Action</span>
 </div>{installments.map(item => { const isPaid = ['paid', 'settled'].includes(String(item.status || '').toLowerCase()) || Number(item.outstanding_amount) === 0; const hasPayment = Number(item.paid_amount || 0) !== 0 || Number(item.interest_paid_amount || 0) !== 0 || Number(item.overdue_interest_paid_amount || 0) !== 0 || Number(item.overpayment_amount || 0) !== 0 || Number(item.total_interest_paid_amount || 0) !== 0; const paymentEntries = Array.isArray(item.payment_entries) ? item.payment_entries : []; return <div className="loan-installment-row" key={item.id}>
 <span>{item.installment_number}</span>
-<span>{calendarDate(item.due_date)}</span>
+<span className="loan-installment-due"><span>{calendarDate(item.due_date)}</span>{loan.status === 'active' && !isPaid && <button type="button" onClick={() => openDueDateEdit(item)} aria-label={`Edit installment ${item.installment_number} due date`} title="Edit due date"><Pencil size={12}/></button>}</span>
 <span>{money(item.principal_due, loan.currency)}</span>
 <span>{money(item.interest_due, loan.currency)}</span>
 <div className="loan-installment-payment"><strong>{money(item.paid_amount, loan.currency)}</strong>{hasPayment && <dl><div><dt>Scheduled interest</dt><dd>{money(item.interest_paid_amount, loan.currency)}</dd></div><div className="overdue"><dt>Overdue expense</dt><dd>{money(item.overdue_interest_paid_amount, loan.currency)}</dd></div><div className="overpayment"><dt>Overpayment</dt><dd>{money(item.overpayment_amount, loan.currency)}</dd></div><div className="total"><dt>Total interest</dt><dd>{money(item.total_interest_paid_amount, loan.currency)}</dd></div></dl>}</div>
@@ -4184,7 +4330,7 @@ function LoanDetailPage({ loanId, onBack }) {
 <span className="loan-payment-origin"><Check size={13}/>{paymentOrigin(payment)}</span>
 </div>)}</div>
 </aside>
-</section>{paymentInstallment && <LoanPaymentModal loan={loan} installment={paymentInstallment} close={() => setPaymentInstallment(null)} onPaid={() => { setPaymentInstallment(null); setRefreshVersion(value => value + 1); }}/>}</main>;
+</section>{dueDateEdit && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && !dueDateSaving && setDueDateEdit(null)}><form className="modal confirmation-modal loan-due-date-modal" onSubmit={saveDueDate}><div className="modal-head"><div><p className="eyebrow">EDIT LOAN SCHEDULE</p><h2>Edit installment due date</h2><p>Only the due date will change. Principal and interest remain locked.</p></div><button type="button" className="icon-button" onClick={() => setDueDateEdit(null)} disabled={dueDateSaving}><X size={19}/></button></div><div className="loan-due-date-summary"><span>Installment<strong>#{dueDateEdit.installment_number}</strong></span><span>Current due date<strong>{calendarDate(dueDateEdit.due_date)}</strong></span></div><div className="loan-due-date-fields"><label>New due date <b>*</b><input type="date" value={dueDateEdit.new_due_date} onChange={event => { setDueDateEdit(current => ({ ...current, new_due_date: event.target.value })); setDueDateError(''); }} required/></label><label>Reason <b>*</b><textarea rows="3" maxLength="1000" value={dueDateEdit.reason} onChange={event => { setDueDateEdit(current => ({ ...current, reason: event.target.value })); setDueDateError(''); }} placeholder="Example: Lender approved a revised payment date" required/></label></div>{dueDateError && <div className="payment-form-error card-deposit-error" role="alert"><CircleHelp size={16}/><span>{dueDateError}</span></div>}<div className="modal-actions"><button type="button" className="text-button" onClick={() => setDueDateEdit(null)} disabled={dueDateSaving}>Cancel</button><button type="submit" className="primary-button" disabled={dueDateSaving || !dueDateEdit.new_due_date || !dueDateEdit.reason.trim()}>{dueDateSaving ? <><RefreshCw className="spin" size={15}/>Saving…</> : <><Save size={15}/>Save due date</>}</button></div></form></div>}{paymentInstallment && <LoanPaymentModal loan={loan} installment={paymentInstallment} close={() => setPaymentInstallment(null)} onPaid={() => { setPaymentInstallment(null); setRefreshVersion(value => value + 1); }}/>}</main>;
 }
 
 function LoanListPage({ onSelectLoan, createInitially = false, onExitCreate }) {

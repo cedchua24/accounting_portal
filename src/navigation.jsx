@@ -4,6 +4,8 @@ export const pagePaths = {
   dashboard: '/',
   'cash-balance': '/cash-balance',
   payables: '/payables',
+  'delivery-payables': '/delivery-payables',
+  'delivery-payables-list': '/delivery-payables/list',
   collections: '/collections',
   'user-accounts': '/user-accounts',
   accounts: '/financial-accounts',

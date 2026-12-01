@@ -10,6 +10,8 @@ copy .env.example .env
 npm run dev
 ```
 
+Backend addresses are loaded at runtime from `public/config.js`. Start from `public/config.local.example.js` for local development or `public/config.production.example.js` for hosting. This keeps the Accounting API and Baking Store API independent and lets the same production build run in different environments. See `FRONTEND_CONFIGURATION.md` for the complete setup.
+
 In development, Vite proxies `/api` to the centralized accounting Laravel app at `http://localhost/accounting/public`. Authentication and registration use that same API (`POST /api/login`, `POST /api/register`, and `POST /api/logout`) and its `accounting` database. Override `VITE_API_PROXY_TARGET` if Laravel is served elsewhere. Never point the browser directly at MySQL or an individual branch database.
 
 The Add Refund page searches eligible online customer orders through the baking-store API. Set `VITE_BAKINGSTORE_API_BASE_URL` to that deployment's API root (for example, `http://localhost:8000/api` locally); the portal sends `POST /shopOrderTransaction/fetchOnlineShopOrderRefundTransactionListV2`. The baking-store host must allow browser requests from the portal origin.
@@ -56,4 +58,4 @@ The transaction response includes `summary.total_debit` and `summary.total_credi
 npm run build
 ```
 
-The production output is written to `dist/`.
+The production output is written to `dist/`. Deploy `dist/config.js` with the environment-specific URLs; changing that file does not require another Vite build.

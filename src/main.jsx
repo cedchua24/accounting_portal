@@ -7,7 +7,7 @@ import {
   LayoutDashboard, Menu, MoreHorizontal, Plus, ReceiptText, RefreshCw,
   LockKeyhole, LogOut, Mail, Search, Settings, ShieldCheck, SlidersHorizontal, Sparkles, Store, Users,
   WalletCards, X, Zap, Pencil, Save, Globe2, RotateCcw, HandCoins, Percent, UserRound,
-  BriefcaseBusiness, FolderTree, Tags, TableProperties
+  BriefcaseBusiness, FolderTree, Tags, TableProperties, Truck
 } from 'lucide-react';
 import './styles.css';
 import './financial-accounts.css';
@@ -20,7 +20,9 @@ import './balances.css';
 import './payables.css';
 import './dashboard-daily.css';
 import './dashboard-card-activity.css';
-import { accountingApi, authApi, bakingStoreApi } from './api.js';
+import './delivery-payables.css';
+import { accountingApi, authApi } from './api.js';
+import DeliveryPayablesPage from './delivery-payables.jsx';
 import ExpensesWorkspace from './expenses.jsx';
 import UserAccountsWorkspace from './user-accounts.jsx';
 import ChequesWorkspace, { ChequeDepositDialog } from './cheques.jsx';
@@ -56,6 +58,8 @@ function shortDate(dateString, includeYear = false) {
 const standalonePageTitles = {
   'cash-balance': 'Balances',
   payables: 'Payables',
+  'delivery-payables': 'Delivery payables',
+  'delivery-payables-list': 'Delivery payables list',
   collections: 'Collections',
   'upcoming-dues': 'Upcoming dues',
   'transfer-history': 'Transfer history',
@@ -68,6 +72,7 @@ function sidebarSelection(activePage) {
   if (activePage === 'upcoming-dues') return 'payments';
   if (activePage === 'transfer-history') return 'transfers';
   if (activePage === 'refund-list') return 'refunds';
+  if (activePage === 'delivery-payables-list') return 'delivery-payables';
   return activePage;
 }
 
@@ -87,6 +92,7 @@ const navGroups = [
     { id: 'user-accounts', label: 'User accounts', icon: Users },
     { id: 'cash-balance', label: 'Balances', icon: WalletCards },
     { id: 'payables', label: 'Payables', icon: CalendarDays },
+    { id: 'delivery-payables', label: 'Delivery payables', icon: Truck },
     { id: 'accounts', label: 'Financial accounts', icon: Landmark, count: 8 },
     { id: 'collections', label: 'Collections', icon: ArrowDownLeft },
     { id: 'payments', label: 'Payments', icon: BadgeDollarSign },
@@ -111,8 +117,10 @@ function Logo() {
 
 function Sidebar({ active, currentPath, setActive, open, close, user, onLogout }) {
   const selectedItem = sidebarSelection(active);
+  const [activeBranchCount, setActiveBranchCount] = useState(null);
   const [transferMenuOpen, setTransferMenuOpen] = useState(selectedItem === 'transfers');
   const [refundMenuOpen, setRefundMenuOpen] = useState(selectedItem === 'refunds');
+  const [deliveryPayablesMenuOpen, setDeliveryPayablesMenuOpen] = useState(selectedItem === 'delivery-payables');
   const [creditCardMenuOpen, setCreditCardMenuOpen] = useState(selectedItem === 'credit-cards');
   const [loanMenuOpen, setLoanMenuOpen] = useState(selectedItem === 'loans');
   const [chequeMenuOpen, setChequeMenuOpen] = useState(selectedItem === 'cheques');
@@ -120,24 +128,48 @@ function Sidebar({ active, currentPath, setActive, open, close, user, onLogout }
   useEffect(() => {
     if (selectedItem === 'transfers') setTransferMenuOpen(true);
     if (selectedItem === 'refunds') setRefundMenuOpen(true);
+    if (selectedItem === 'delivery-payables') setDeliveryPayablesMenuOpen(true);
     if (selectedItem === 'credit-cards') setCreditCardMenuOpen(true);
     if (selectedItem === 'loans') setLoanMenuOpen(true);
     if (selectedItem === 'cheques') setChequeMenuOpen(true);
     if (selectedItem === 'expenses') setExpenseMenuOpen(true);
   }, [selectedItem]);
+  useEffect(() => {
+    let mounted = true;
+
+    accountingApi.branchList('?active=1')
+      .then(payload => {
+        if (!mounted) return;
+        const branches = Array.isArray(payload) ? payload : payload?.data || [];
+        setActiveBranchCount(branches.length);
+      })
+      .catch(() => {
+        if (mounted) setActiveBranchCount(null);
+      });
+
+    return () => { mounted = false; };
+  }, []);
+
+  const branchSummary = activeBranchCount === null
+    ? 'Company-wide access'
+    : `${activeBranchCount} active branch${activeBranchCount === 1 ? '' : 'es'}`;
+
   return <>
     {open && <button className="scrim" onClick={close} aria-label="Close navigation" />}
     <aside className={`sidebar ${open ? 'open' : ''}`}>
       <div className="sidebar-top"><AppLink href={pagePath('dashboard')} onNavigate={close} aria-label="MDR Accounting dashboard"><Logo /></AppLink><button className="mobile-close" onClick={close}><X size={20}/></button></div>
       <div className="company-switcher">
-        <div className="company-avatar">BS</div>
-        <div><strong>Baking Store Co.</strong><span>8 branches</span></div>
-        <ChevronDown size={16} />
+        <div className="company-avatar"><Building2 size={16}/></div>
+        <div><strong>All MDR branches</strong><span>{branchSummary}</span></div>
+        <ShieldCheck size={16} aria-label="Centralized accounting workspace" />
       </div>
       <nav>
         {navGroups.map(group => <div className="nav-group" key={group.label}>
           <p>{group.label}</p>
-          {group.items.map(item => item.id === 'refunds' ? <div className="nav-dropdown" key={item.id}>
+          {group.items.map(item => item.id === 'delivery-payables' ? <div className="nav-dropdown" key={item.id}>
+            <button type="button" className={`nav-dropdown-toggle ${selectedItem === 'delivery-payables' ? 'parent-active' : ''}`} aria-expanded={deliveryPayablesMenuOpen} onClick={() => setDeliveryPayablesMenuOpen(value => !value)}><item.icon size={18}/><span>{item.label}</span><ChevronDown className={deliveryPayablesMenuOpen ? 'open' : ''} size={15}/></button>
+            {deliveryPayablesMenuOpen && <div className="nav-submenu"><AppLink href={pagePath('delivery-payables')} className={active === 'delivery-payables' ? 'active' : ''} aria-current={active === 'delivery-payables' ? 'page' : undefined} onNavigate={close}><BadgeDollarSign size={14}/><span>Pay provider</span></AppLink><AppLink href={pagePath('delivery-payables-list')} className={active === 'delivery-payables-list' ? 'active' : ''} aria-current={active === 'delivery-payables-list' ? 'page' : undefined} onNavigate={close}><ReceiptText size={14}/><span>Payables list</span></AppLink></div>}
+          </div> : item.id === 'refunds' ? <div className="nav-dropdown" key={item.id}>
             <button type="button" className={`nav-dropdown-toggle ${selectedItem === 'refunds' ? 'parent-active' : ''}`} aria-expanded={refundMenuOpen} onClick={() => setRefundMenuOpen(value => !value)}><item.icon size={18}/><span>{item.label}</span><ChevronDown className={refundMenuOpen ? 'open' : ''} size={15}/></button>
             {refundMenuOpen && <div className="nav-submenu"><AppLink href={pagePath('refunds')} className={active === 'refunds' ? 'active' : ''} aria-current={active === 'refunds' ? 'page' : undefined} onNavigate={close}><Plus size={14}/><span>Add refund</span></AppLink><AppLink href={pagePath('refund-list')} className={active === 'refund-list' ? 'active' : ''} aria-current={active === 'refund-list' ? 'page' : undefined} onNavigate={close}><ReceiptText size={14}/><span>Refund list</span></AppLink></div>}
           </div> : item.id === 'transfers' ? <div className="nav-dropdown" key={item.id}>
@@ -748,7 +780,7 @@ function PayablesPage() {
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [source, setSource] = useState({ cards: [], loans: [], loanDues: [], cheques: [] });
+  const [source, setSource] = useState({ cards: [], loans: [], loanDues: [], cheques: [], deliveryFees: [] });
   const bounds = payableMonthBounds(month);
 
   useEffect(() => {
@@ -761,13 +793,15 @@ function PayablesPage() {
       loadEveryPage(page => accountingApi.loanList(`?direction=borrowed&status=active&as_of_date=${asOf}&per_page=100&page=${page}`)),
       accountingApi.loanInstallmentUpcomingDues(`?day_from=${bounds.start}&day_to=${bounds.end}&as_of_date=${asOf}&direction=borrowed&include_overdue=0&limit=100`),
       loadEveryPage(page => accountingApi.cheques(`?status=outstanding&per_page=100&page=${page}`)),
-    ]).then(([cards, loans, loanDues, cheques]) => {
+      loadEveryPage(page => accountingApi.customerPaymentExcessAllocations(`?purpose=delivery_fee&page=${page}`)),
+    ]).then(([cards, loans, loanDues, cheques, deliveryFees]) => {
       if (!current) return;
       setSource({
         cards: cards.filter(item => ['open', 'partially_paid', 'overdue'].includes(item.status) && Number(item.balance_due || 0) > 0),
         loans: loans.filter(item => Number(item.balance_amount ?? item.balance_due ?? 0) > 0),
         loanDues: apiRecords(loanDues),
         cheques: cheques.filter(item => ['pending', 'deposited'].includes(item.status) && Number(item.amount || 0) > 0),
+        deliveryFees: deliveryFees.filter(item => ['held', 'partially_settled'].includes(item.status) && Number(item.amount || 0) > Number(item.settled_amount || 0)),
       });
     }).catch(requestError => current && setError(requestError.message || 'Payables could not be loaded.'))
       .finally(() => current && setLoading(false));
@@ -779,6 +813,7 @@ function PayablesPage() {
     { key: 'credit-card', label: 'Credit cards', Icon: CreditCard, href: pagePath('credit-cards', null, { view: 'upcoming' }) },
     { key: 'loan', label: 'Loans', Icon: HandCoins, href: pagePath('loans', null, { view: 'upcoming' }) },
     { key: 'cheque', label: 'Cheques', Icon: Banknote, href: pagePath('cheques', null, { view: 'due' }) },
+    { key: 'delivery-fee', label: 'Delivery fees', Icon: Truck, href: pagePath('delivery-payables') },
   ];
   const cardRows = source.cards.filter(item => withinMonth(item.due_date)).map(item => ({
     key: `card-${item.id}`,
@@ -816,11 +851,31 @@ function PayablesPage() {
     status: item.monitoring_status || item.status,
     href: pagePath('cheques', null, { view: 'due' }),
   }));
-  const monthlyRows = [...cardRows, ...loanRows, ...chequeRows].sort((left, right) => String(left.dueDate).localeCompare(String(right.dueDate)) || left.title.localeCompare(right.title));
+  const deliveryFeeRows = source.deliveryFees.map(item => {
+    const receiptLine = item.payment?.lines?.[0];
+    const dueDate = String(item.payment?.payment_date || item.created_at || '').slice(0, 10);
+    const branchName = item.payment?.branch?.display_name || item.payment?.branch?.name || 'All branches';
+    const receivedMethod = receiptLine?.payment_method?.name || 'Customer payment';
+    const receivedAccount = receiptLine?.financial_account?.name || 'Receiving account';
+    return {
+      key: `delivery-fee-${item.id}`,
+      type: 'delivery-fee',
+      title: `${item.provider_name || 'Delivery provider'} delivery fee`,
+      detail: `${branchName} · Received via ${receivedMethod}`,
+      reference: `${item.sales_invoice?.number || `Order ${item.sales_invoice_id}`} · ${receivedAccount}`,
+      dueDate,
+      amount: Math.max(0, Number(item.amount || 0) - Number(item.settled_amount || 0)),
+      currency: item.currency || 'PHP',
+      status: item.status,
+      href: pagePath('delivery-payables'),
+    };
+  }).filter(item => item.dueDate && withinMonth(item.dueDate));
+  const monthlyRows = [...cardRows, ...loanRows, ...chequeRows, ...deliveryFeeRows].sort((left, right) => String(left.dueDate).localeCompare(String(right.dueDate)) || left.title.localeCompare(right.title));
   const overallByType = {
     'credit-card': source.cards.reduce((total, item) => total + Number(item.balance_due || 0), 0),
     loan: source.loans.reduce((total, item) => total + Number(item.balance_amount ?? item.balance_due ?? 0), 0),
     cheque: source.cheques.reduce((total, item) => total + Number(item.amount || 0), 0),
+    'delivery-fee': source.deliveryFees.reduce((total, item) => total + Math.max(0, Number(item.amount || 0) - Number(item.settled_amount || 0)), 0),
   };
   const monthByType = monthlyRows.reduce((totals, item) => ({ ...totals, [item.type]: (totals[item.type] || 0) + item.amount }), {});
   const overallTotal = Object.values(overallByType).reduce((total, value) => total + value, 0);
@@ -830,12 +885,12 @@ function PayablesPage() {
   const selectedMonthLabel = new Intl.DateTimeFormat('en-PH', { month: 'long', year: 'numeric' }).format(new Date(`${bounds.start}T00:00:00`));
 
   return <main className="content inner-page payables-page">
-    <div className="title-row"><div><p className="eyebrow">MONEY</p><h1>Payables</h1><p>Monitor unpaid credit-card statements, borrowed-loan installments, and outstanding cheques.</p></div><div className="payables-title-actions"><label>Payable month<input type="month" value={month} onChange={event => setMonth(event.target.value || currentMonth)}/></label><button type="button" className="secondary-button" onClick={() => setRefreshVersion(value => value + 1)} disabled={loading}><RefreshCw className={loading ? 'spin' : ''} size={16}/>Refresh</button></div></div>
+    <div className="title-row"><div><p className="eyebrow">MONEY</p><h1>Payables</h1><p>Monitor unpaid credit-card statements, borrowed-loan installments, outstanding cheques, and delivery fees collected from customers.</p></div><div className="payables-title-actions"><label>Payable month<input type="month" value={month} onChange={event => setMonth(event.target.value || currentMonth)}/></label><button type="button" className="secondary-button" onClick={() => setRefreshVersion(value => value + 1)} disabled={loading}><RefreshCw className={loading ? 'spin' : ''} size={16}/>Refresh</button></div></div>
     <section className="payables-overview"><article className="overall"><span>Overall unpaid payables</span><strong>{peso.format(overallTotal)}</strong><small>All unpaid balances, regardless of due date</small></article><article className="monthly"><span>Payable within {selectedMonthLabel}</span><strong>{peso.format(monthlyTotal)}</strong><small>{monthlyRows.length} due item{monthlyRows.length === 1 ? '' : 's'} within this month only</small></article></section>
     <section className="payable-type-grid">{definitions.map(definition => { const TypeIcon = definition.Icon; const count = monthlyRows.filter(item => item.type === definition.key).length; return <button type="button" className={`payable-type-card ${typeFilter === definition.key ? 'active' : ''}`} key={definition.key} onClick={() => setTypeFilter(current => current === definition.key ? 'all' : definition.key)}><span><TypeIcon size={18}/></span><div><small>{definition.label}</small><strong>{peso.format(monthByType[definition.key] || 0)}</strong><em>{count} due this month · {peso.format(overallByType[definition.key] || 0)} overall</em></div></button>; })}</section>
     <section className="panel payables-panel">
       <div className="payables-toolbar"><div><h2>{selectedMonthLabel} payables</h2><p>The table intentionally shows only items due inside the selected month.</p></div><div className="payables-filters"><div className="segmented">{[{ key: 'all', label: 'All' }, ...definitions].map(option => <button type="button" key={option.key} className={typeFilter === option.key ? 'active' : ''} onClick={() => setTypeFilter(option.key)}>{option.label}</button>)}</div><label className="small-search payables-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search account or reference"/></label></div></div>
-      {loading && <div className="account-state"><RefreshCw className="spin" size={22}/><h2>Loading payables…</h2><p>Combining credit-card, loan, and cheque dues.</p></div>}
+      {loading && <div className="account-state"><RefreshCw className="spin" size={22}/><h2>Loading payables…</h2><p>Combining credit-card, loan, cheque, and delivery-fee dues.</p></div>}
       {!loading && error && <div className="account-state error-state"><CircleHelp size={22}/><h2>Payables could not be loaded</h2><p>{error}</p></div>}
       {!loading && !error && visibleRows.length === 0 && <div className="account-state"><CheckCircle2 size={23}/><h2>No payables found</h2><p>No unpaid items match {selectedMonthLabel} and the selected filters.</p></div>}
       {!loading && !error && visibleRows.length > 0 && <div className="payables-table"><div className="payables-row head"><span>Payable</span><span>Type</span><span>Due date</span><span>Status</span><span>Amount due</span><span/></div>{visibleRows.map(item => { const definition = definitions.find(option => option.key === item.type); const TypeIcon = definition.Icon; const dueDate = new Date(`${item.dueDate}T00:00:00`); const overdue = item.dueDate < localIsoDate(new Date()); return <AppLink href={item.href} className={`payables-row ${overdue ? 'overdue' : ''}`} key={item.key}><span><strong>{item.title}</strong><small>{item.detail}</small><em>{item.reference}</em></span><span className="payables-kind"><i><TypeIcon size={15}/></i><strong>{definition.label}</strong></span><span className="payables-date"><strong>{dueDate.toLocaleDateString('en-PH', { day: '2-digit', month: 'short', year: 'numeric' })}</strong><small>{overdue ? 'Past due' : 'Scheduled'}</small></span><span><b className={`payable-status ${overdue ? 'overdue' : item.status}`}>{overdue ? 'Overdue' : humanize(item.status)}</b></span><span className="payables-amount"><strong>{money(item.amount, item.currency)}</strong><small>Unpaid</small></span><span><ChevronRight size={17}/></span></AppLink>; })}</div>}
@@ -1118,7 +1173,20 @@ function TransfersPage({ onViewHistory }) {
 }
 
 function emptyRefundForm() {
-  return { branch_id: '', transaction_id: '' };
+  return {
+    branch_id: '',
+    transaction_id: '',
+    recipient_name: '',
+    payout_method: '',
+    destination_institution: '',
+    destination_institution_other: '',
+    destination_account_name: '',
+    destination_account_identifier: '',
+    has_fee: false,
+    transaction_fee: '',
+    payout_reference: '',
+    reference: '',
+  };
 }
 
 function CustomerRefundsPage({ onViewList }) {
@@ -1126,6 +1194,8 @@ function CustomerRefundsPage({ onViewList }) {
   const [branches, setBranches] = useState([]);
   const [refundableOrders, setRefundableOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersError, setOrdersError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
@@ -1133,30 +1203,93 @@ function CustomerRefundsPage({ onViewList }) {
 
   useEffect(() => {
     let current = true;
-    Promise.all([
-      loadEveryPage(page => accountingApi.branches(`?active=1&page=${page}`)),
-      bakingStoreApi.refundableCustomerOrders(),
-    ])
-      .then(([branchRecords, orderResponse]) => {
-        if (!current) return;
-        setBranches(branchRecords);
-        setRefundableOrders(Array.isArray(orderResponse) ? orderResponse : orderResponse?.data || []);
-      })
+    accountingApi.shopBranches()
+      .then(branchRecords => current && setBranches(Array.isArray(branchRecords) ? branchRecords : branchRecords?.data || []))
       .catch(loadError => current && setError(loadError.message || 'Refund workspace could not be loaded.'))
       .finally(() => current && setLoading(false));
     return () => { current = false; };
   }, []);
 
+  useEffect(() => {
+    if (!form.branch_id) {
+      setRefundableOrders([]);
+      setOrdersError('');
+      setOrdersLoading(false);
+      return undefined;
+    }
+
+    let current = true;
+    setOrdersLoading(true);
+    setOrdersError('');
+    setRefundableOrders([]);
+
+    accountingApi.customerOrderRefundCandidates()
+      .then(orderResponse => {
+        if (!current) return;
+        const records = Array.isArray(orderResponse) ? orderResponse : orderResponse?.data || [];
+        setRefundableOrders(records.filter(order => !order.branch_id || String(order.branch_id) === String(form.branch_id)));
+      })
+      .catch(loadError => current && setOrdersError(loadError.message || 'Eligible customer orders could not be loaded for this branch.'))
+      .finally(() => current && setOrdersLoading(false));
+
+    return () => { current = false; };
+  }, [form.branch_id]);
+
   const selectedBranch = branches.find(branch => String(branch.id) === String(form.branch_id));
   const transactionId = Number(form.transaction_id || 0);
   const selectedOrder = refundableOrders.find(order => Number(order.transaction_id) === transactionId);
   const validTransactionId = Number.isInteger(transactionId) && transactionId > 0;
-  const canSubmit = Boolean(Number(form.branch_id) > 0 && validTransactionId);
+  const requiresExternalAccount = Boolean(selectedOrder && form.payout_method !== 'cash');
+  const selectedDestinationInstitution = form.destination_institution === 'OTHER'
+    ? form.destination_institution_other.trim()
+    : form.destination_institution.trim();
+  const payoutOptions = form.payout_method === 'e_wallet'
+    ? ['GCash', 'Maya', 'ShopeePay', 'GrabPay']
+    : ['BDO', 'BPI', 'Metrobank', 'UnionBank', 'Security Bank', 'RCBC', 'LandBank', 'Chinabank'];
+  const transactionFee = form.has_fee ? Number(form.transaction_fee || 0) : 0;
+  const sourceAccount = selectedOrder
+    ? [selectedOrder.financial_institution_name, selectedOrder.financial_account_name, selectedOrder.financial_account_number].filter(Boolean).join(' · ')
+    : '';
+  const canSubmit = Boolean(
+    Number(form.branch_id) > 0
+    && selectedOrder
+    && form.recipient_name.trim()
+    && form.payout_method
+    && (!requiresExternalAccount || (selectedDestinationInstitution && form.destination_account_name.trim() && form.destination_account_identifier.trim()))
+    && (!requiresExternalAccount || form.payout_reference.trim())
+    && (!form.has_fee || transactionFee > 0)
+  );
+
+  useEffect(() => {
+    if (!selectedOrder) return;
+    setForm(current => ({
+      ...current,
+      recipient_name: selectedOrder.customer_name || '',
+      payout_method: ['cash', 'e_wallet', 'bank_transfer'].includes(selectedOrder.payment_method_type) ? selectedOrder.payment_method_type : 'cash',
+      destination_institution: '',
+      destination_institution_other: '',
+      destination_account_name: selectedOrder.customer_name || '',
+      destination_account_identifier: '',
+      has_fee: false,
+      transaction_fee: '',
+      payout_reference: '',
+      reference: `ORDER-${selectedOrder.transaction_id}`,
+    }));
+    setFieldErrors({});
+  }, [selectedOrder?.transaction_id]);
 
   const updateForm = (field, value) => {
     setForm(current => ({ ...current, [field]: value }));
     setFieldErrors(current => ({ ...current, [field]: undefined }));
     setError('');
+  };
+  const selectBranch = value => {
+    setForm({ ...emptyRefundForm(), branch_id: value });
+    setRefundableOrders([]);
+    setOrdersError('');
+    setFieldErrors({});
+    setError('');
+    setCreatedRefund(null);
   };
   const issue = field => {
     const value = fieldErrors[field];
@@ -1172,6 +1305,14 @@ function CustomerRefundsPage({ onViewList }) {
       const result = await accountingApi.createCustomerRefund({
         branch_id: Number(form.branch_id),
         transaction_id: transactionId,
+        recipient_name: form.recipient_name.trim(),
+        payout_method: form.payout_method,
+        destination_institution: requiresExternalAccount ? selectedDestinationInstitution : null,
+        destination_account_name: requiresExternalAccount ? form.destination_account_name.trim() : null,
+        destination_account_identifier: requiresExternalAccount ? form.destination_account_identifier.trim() : null,
+        transaction_fee: transactionFee,
+        payout_reference: form.payout_reference.trim() || null,
+        reference: form.reference.trim() || null,
       });
       setCreatedRefund(result);
       setRefundableOrders(current => current.filter(order => Number(order.transaction_id) !== transactionId));
@@ -1195,16 +1336,34 @@ function CustomerRefundsPage({ onViewList }) {
       <form className="panel transfer-form" onSubmit={submitRefund}>
         <div className="transfer-section-head"><span><RotateCcw size={20}/></span><div><h2>Refund details</h2><p>The refund amount and original payment details are resolved automatically from the customer order.</p></div></div>
         <div className="transfer-fields refund-original-payment">
-          <label>Branch<select value={form.branch_id} onChange={event => updateForm('branch_id', event.target.value)} required><option value="">Select branch</option>{branches.map(branch => <option value={branch.id} key={branch.id}>{branch.name}</option>)}</select>{issue('branch_id')}</label>
-          <label>Customer order transaction<input type="search" inputMode="numeric" list="refundable-customer-orders" value={form.transaction_id} onChange={event => updateForm('transaction_id', event.target.value.replace(/\D/g, ''))} placeholder="Search by transaction ID" autoComplete="off" required/><datalist id="refundable-customer-orders">{refundableOrders.map(order => <option key={order.transaction_id} value={order.transaction_id}>{calendarDate(order.date)} · {money(order.refund_amount, 'PHP')} refundable</option>)}</datalist>{issue('transaction_id')}{!fieldErrors.transaction_id && <small className="account-field-help">{refundableOrders.length ? `${refundableOrders.length} known refundable transaction${refundableOrders.length === 1 ? '' : 's'} available. You can also enter a transaction ID directly.` : 'Enter the customer order transaction ID directly.'}</small>}</label>
+          <label>1. Choose branch<select value={form.branch_id} onChange={event => selectBranch(event.target.value)} required><option value="">Select branch first</option>{branches.map(branch => <option value={branch.id} key={branch.id}>{branch.name}</option>)}</select>{issue('branch_id')}<small className="account-field-help">The selected branch determines which customer orders can be refunded.</small></label>
+          <label>2. Customer order transaction<input type="search" inputMode="numeric" list="refundable-customer-orders" value={form.transaction_id} onChange={event => updateForm('transaction_id', event.target.value.replace(/\D/g, ''))} placeholder={!form.branch_id ? 'Choose a branch first' : ordersLoading ? 'Loading eligible orders…' : 'Search by transaction ID'} autoComplete="off" disabled={!form.branch_id || ordersLoading} required/><datalist id="refundable-customer-orders">{refundableOrders.map(order => <option key={order.transaction_id} value={order.transaction_id}>{order.customer_name || 'Customer'} · {calendarDate(order.date)} · {money(order.refund_amount, 'PHP')} · {order.payment_method_name || 'payment'}</option>)}</datalist>{issue('transaction_id')}{ordersError ? <small className="account-field-error">{ordersError}</small> : !fieldErrors.transaction_id && <small className="account-field-help">{!form.branch_id ? 'Choose a branch to load its eligible customer orders.' : ordersLoading ? 'Checking the selected branch for refundable transactions…' : refundableOrders.length ? `${refundableOrders.length} refundable transaction${refundableOrders.length === 1 ? '' : 's'} available. Select a listed order to enter its external refund destination.` : 'No refundable transactions were found for this branch.'}</small>}</label>
         </div>
+        {selectedOrder && <section className="refund-destination-card">
+          <div className="refund-destination-head"><span><ShieldCheck size={18}/></span><div><h3>External refund destination</h3><p>Record who receives the money. This customer destination stays outside MDR financial accounts.</p></div></div>
+          <div className="refund-destination-grid">
+            <label className="span-2">Refund recipient<input value={form.recipient_name} placeholder="Customer from the selected order" readOnly disabled/><small>Automatically taken from the selected customer order.</small>{issue('recipient_name')}</label>
+            <label className="span-2">Paid from MDR account<input value={sourceAccount || 'Original receiving account'} readOnly disabled/><small>Automatically uses the original receiving account that will be reduced.</small></label>
+            <label className="refund-payout-method span-2">Refund payment method<select value={form.payout_method} onChange={event => { const payoutMethod = event.target.value; setForm(current => ({ ...current, payout_method: payoutMethod, destination_institution: '', destination_institution_other: '', destination_account_identifier: '', payout_reference: '', has_fee: false, transaction_fee: '' })); setError(''); }} required><option value="">Select method</option><option value="cash">Cash</option><option value="e_wallet">E-wallet</option><option value="bank_transfer">Bank transfer</option></select><small>Choose how the customer will actually receive the refund.</small></label>
+            {requiresExternalAccount ? <>
+              <label>{form.payout_method === 'e_wallet' ? 'E-wallet provider' : 'Bank name'}<select value={form.destination_institution} onChange={event => updateForm('destination_institution', event.target.value)} required><option value="">Select {form.payout_method === 'e_wallet' ? 'provider' : 'bank'}</option>{payoutOptions.map(option => <option value={option} key={option}>{option}</option>)}<option value="OTHER">Other</option></select>{issue('destination_institution')}</label>
+              {form.destination_institution === 'OTHER' && <label>{form.payout_method === 'e_wallet' ? 'Other e-wallet provider' : 'Other bank name'}<input value={form.destination_institution_other} onChange={event => updateForm('destination_institution_other', event.target.value)} placeholder="Enter institution name" required/></label>}
+              <label>Account name<input value={form.destination_account_name} onChange={event => updateForm('destination_account_name', event.target.value)} placeholder="Name registered on the account" required/>{issue('destination_account_name')}</label>
+              <label>Account number or mobile number<input value={form.destination_account_identifier} onChange={event => updateForm('destination_account_identifier', event.target.value)} placeholder="Customer external account number" autoComplete="off" required/>{issue('destination_account_identifier')}<small>Encrypted after saving; only the last four digits are displayed.</small></label>
+            </> : <p className="refund-cash-note span-2">Cash refund: confirm the recipient name. No external wallet or bank account is required.</p>}
+            <label className="span-2">{requiresExternalAccount ? 'Transaction reference number' : 'Receipt reference number (optional)'}<input value={form.payout_reference} onChange={event => updateForm('payout_reference', event.target.value)} placeholder={requiresExternalAccount ? 'Enter the bank or e-wallet reference number' : 'Enter receipt number, if available'} required={requiresExternalAccount}/>{issue('payout_reference')}<small>{requiresExternalAccount ? 'Reference issued by the bank or e-wallet for this refund.' : 'Optional reference for the cash refund receipt.'}</small></label>
+            <label className="refund-fee-toggle span-2"><input type="checkbox" checked={form.has_fee} onChange={event => setForm(current => ({ ...current, has_fee: event.target.checked, transaction_fee: event.target.checked ? current.transaction_fee : '' }))}/><span><strong>There is a transaction fee</strong><small>Record a bank or wallet fee separately from the customer refund amount.</small></span></label>
+            {form.has_fee && <label>Transaction fee<input type="number" min="0.01" step="0.01" value={form.transaction_fee} onChange={event => updateForm('transaction_fee', event.target.value)} placeholder="PHP 0.00" required/>{issue('transaction_fee')}</label>}
+            <label className="span-2">Internal refund reference<input value={form.reference} readOnly disabled/><small>Automatically linked to the customer order.</small>{issue('reference')}</label>
+          </div>
+        </section>}
         <button className="primary-button transfer-submit" disabled={!canSubmit || submitting}>{submitting ? <><RefreshCw className="spin" size={16}/>Posting refund…</> : <><RotateCcw size={16}/>Post customer refund</>}</button>
       </form>
 
       <aside className="panel transfer-preview refund-preview">
-        <p className="eyebrow">REFUND PREVIEW</p><h2>{selectedOrder ? money(selectedOrder.refund_amount, 'PHP') : createdRefund ? money(createdRefund.amount, createdRefund.currency || 'PHP') : 'Pending lookup'}</h2>
-        <dl className="transfer-preview-list"><div><dt>Branch</dt><dd>{selectedBranch?.name || 'Not selected'}</dd></div><div><dt>Transaction ID</dt><dd>{validTransactionId ? `#${transactionId}` : 'Not entered'}</dd></div>{selectedOrder && <><div><dt>Order date</dt><dd>{calendarDate(selectedOrder.date)}</dd></div><div><dt>Total paid</dt><dd>{money(selectedOrder.total_account, 'PHP')}</dd></div><div><dt>Current order total</dt><dd>{money(selectedOrder.total_amount, 'PHP')}</dd></div></>}<div><dt>Eligibility</dt><dd>{selectedOrder ? 'Found in refund search' : validTransactionId ? 'Verified on submission' : 'Pending'}</dd></div><div><dt>Posting</dt><dd>Post now</dd></div></dl>
-        <p className="transfer-disbursement-note"><ShieldCheck size={15}/>Accounting verifies the customer order, calculates the remaining refundable difference, and returns it through the original payment account.</p>
+        <p className="eyebrow">REFUND PREVIEW</p><h2>{selectedOrder ? money(selectedOrder.refund_amount, 'PHP') : 'Pending lookup'}</h2>
+        <dl className="transfer-preview-list"><div><dt>Branch</dt><dd>{selectedBranch?.name || 'Not selected'}</dd></div><div><dt>Transaction ID</dt><dd>{validTransactionId ? `#${transactionId}` : 'Not entered'}</dd></div>{selectedOrder && <><div><dt>Refund to</dt><dd>{form.recipient_name || selectedOrder.customer_name || 'Not entered'}</dd></div><div><dt>Refund method</dt><dd>{form.payout_method ? humanize(form.payout_method) : 'Not selected'}</dd></div><div><dt>Paid from</dt><dd>{sourceAccount || 'Original MDR account'}</dd></div>{requiresExternalAccount && <><div><dt>External destination</dt><dd>{selectedDestinationInstitution || 'Not entered'}{form.destination_account_identifier ? ` · •••• ${form.destination_account_identifier.slice(-4)}` : ''}</dd></div><div><dt>Account name</dt><dd>{form.destination_account_name || 'Not entered'}</dd></div></>}<div><dt>Payout reference</dt><dd>{form.payout_reference || (requiresExternalAccount ? 'Not entered' : 'Optional')}</dd></div><div><dt>Customer refund</dt><dd>{money(selectedOrder.refund_amount, 'PHP')}</dd></div><div><dt>Transaction fee</dt><dd>{money(transactionFee, 'PHP')}</dd></div><div><dt>Total money released</dt><dd>{money(Number(selectedOrder.refund_amount || 0) + transactionFee, 'PHP')}</dd></div><div><dt>Order date</dt><dd>{calendarDate(selectedOrder.date)}</dd></div><div><dt>Total paid</dt><dd>{money(selectedOrder.total_account, 'PHP')}</dd></div><div><dt>Current order total</dt><dd>{money(selectedOrder.total_amount, 'PHP')}</dd></div></>}<div><dt>Eligibility</dt><dd>{selectedOrder ? 'Refundable order selected' : 'Pending'}</dd></div><div><dt>Posting</dt><dd>{selectedOrder ? 'Post now' : 'Waiting for selection'}</dd></div></dl>
+        <p className="transfer-disbursement-note"><ShieldCheck size={15}/>The MDR account is the source of funds only. The customer wallet, bank, or cash recipient is recorded as an external refund destination.</p>
       </aside>
     </section>
 
@@ -1312,12 +1471,13 @@ function CustomerRefundListPage({ onNewRefund }) {
       {loading && <div className="transaction-state"><RefreshCw className="spin" size={20}/><strong>Loading customer refunds…</strong></div>}
       {!loading && error && <div className="transaction-state error-state"><CircleHelp size={20}/><strong>Unable to load customer refunds</strong><span>{error}</span></div>}
       {!loading && !error && refunds.length === 0 && <div className="transaction-state"><RotateCcw size={21}/><strong>No refunds found</strong><span>Try a different filter or add a customer refund.</span></div>}
-      {!loading && !error && refunds.length > 0 && <div className="transfer-history-table"><div className="refund-history-row transfer-history-head"><span>Refund</span><span>Original payment</span><span>Method</span><span>Refund from</span><span>Date</span><span>Status</span><span>Amount</span><span>Actions</span></div>{refunds.map(refund => {
+      {!loading && !error && refunds.length > 0 && <div className="transfer-history-table"><div className="refund-history-row transfer-history-head"><span>Refund / recipient</span><span>Original payment</span><span>Method</span><span>Paid from MDR</span><span>Date</span><span>Status</span><span>Amount</span><span>Actions</span></div>{refunds.map(refund => {
         const status = String(refund.status || (refund.voided_at ? 'voided' : 'draft')).toLowerCase();
         const originalPayment = refund.original_payment || refund.payment;
         const method = refund.payment_method;
         const account = refund.financial_account || refund.account;
-        return <div className="refund-history-row" key={refund.id}><span><strong>{refund.reference || refund.number || `Refund ${refund.id}`}</strong><small>{refund.reason || 'Customer refund'}</small></span><span><strong>{originalPayment?.number || originalPayment?.reference || `#${refund.original_payment_id || '—'}`}</strong><small>{originalPayment?.customer?.name || originalPayment?.counterparty?.name || 'Customer payment'}</small></span><span>{method?.name || humanize(refund.payment_method_type || refund.method || '—')}</span><span><strong>{account?.name || '—'}</strong><small>{account?.account_number_masked || account?.masked_account_number || ''}</small></span><span>{calendarDate(refund.refund_date || refund.created_at)}</span><span><em className={`history-status ${status}`}>{status === 'voided' ? 'Void' : humanize(status)}</em></span><span><strong>{money(refund.amount, refund.currency || 'PHP')}</strong></span><span className="refund-history-actions">{status === 'draft' && <button type="button" onClick={() => openAction('post', refund)}>Post</button>}{status === 'posted' && <button type="button" className="void-link" onClick={() => openAction('void', refund)}>Void</button>}{!['draft', 'posted'].includes(status) && <small>—</small>}</span></div>;
+        const externalDestination = [refund.destination_institution, refund.destination_account_name, refund.masked_destination_account, refund.payout_reference ? `Ref: ${refund.payout_reference}` : null].filter(Boolean).join(' · ');
+        return <div className="refund-history-row" key={refund.id}><span><strong>{refund.reference || refund.number || `Refund ${refund.id}`}</strong><small>{refund.recipient_name || originalPayment?.customer?.name || originalPayment?.counterparty?.name || 'Customer recipient'}</small><small>{externalDestination || refund.reason || 'Cash recipient'}</small></span><span><strong>{originalPayment?.number || originalPayment?.reference || `#${refund.original_payment_id || '—'}`}</strong><small>{originalPayment?.customer?.name || originalPayment?.counterparty?.name || 'Customer payment'}</small></span><span>{humanize(refund.payout_method || method?.type || '—')}<small>{Number(refund.transaction_fee || 0) > 0 ? `${money(refund.transaction_fee, refund.currency || 'PHP')} fee` : 'No fee'}</small></span><span><strong>{account?.name || '—'}</strong><small>{account?.account_number_masked || account?.masked_account_number || ''}</small></span><span>{calendarDate(refund.refund_date || refund.created_at)}</span><span><em className={`history-status ${status}`}>{status === 'voided' ? 'Void' : humanize(status)}</em></span><span><strong>{money(refund.amount, refund.currency || 'PHP')}</strong><small>{Number(refund.transaction_fee || 0) > 0 ? `${money(Number(refund.amount || 0) + Number(refund.transaction_fee || 0), refund.currency || 'PHP')} released` : ''}</small></span><span className="refund-history-actions">{status === 'draft' && <button type="button" onClick={() => openAction('post', refund)}>Post</button>}{status === 'posted' && <button type="button" className="void-link" onClick={() => openAction('void', refund)}>Void</button>}{!['draft', 'posted'].includes(status) && <small>—</small>}</span></div>;
       })}</div>}
       {!loading && !error && lastPage > 1 && <div className="transfer-pagination"><button type="button" className="secondary-button" onClick={() => setPage(current => Math.max(1, current - 1))} disabled={page === 1}><ArrowLeft size={15}/>Previous</button><span>Page {page} of {lastPage}</span><button type="button" className="secondary-button" onClick={() => setPage(current => Math.min(lastPage, current + 1))} disabled={page === lastPage}>Next<ChevronRight size={15}/></button></div>}
     </section>
@@ -4912,7 +5072,7 @@ function LoginPage({ mode, onModeChange, onAuthenticated }) {
         </form>
         <div className="login-security"><ShieldCheck size={15}/><span>Protected by Laravel Sanctum</span></div>
       </div>
-      <p className="login-copyright">© 2026 Baking Store Co. · Internal use only</p>
+      <p className="login-copyright">© 2026 MDR Accounting · Internal use only</p>
     </section>
   </main>;
 }
@@ -4975,6 +5135,8 @@ function App() {
     if (active === 'dashboard') return <Dashboard onNavigate={navigate}/>;
     if (active === 'cash-balance') return <CashBalancePage onOpenAccount={id => navigate('accounts', id)}/>;
     if (active === 'payables') return <PayablesPage/>;
+    if (active === 'delivery-payables') return <DeliveryPayablesPage key="delivery-payables-open" initialStatus="open"/>;
+    if (active === 'delivery-payables-list') return <DeliveryPayablesPage key="delivery-payables-list" initialStatus="all"/>;
     if (active === 'collections') return <CollectionsPage/>;
     if (active === 'user-accounts') {
       const creatingAccount = currentPath === '/user-accounts/new';

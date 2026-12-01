@@ -1,10 +1,11 @@
 import { authSession } from './auth-session.js';
+import { appConfig } from './config/appConfig.js';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
-const BAKINGSTORE_API_BASE_URL = (import.meta.env.VITE_BAKINGSTORE_API_BASE_URL || 'http://localhost:8000/api').replace(/\/+$/, '');
+const API_BASE_URL = appConfig.accountingApiUrl;
+const BAKINGSTORE_API_BASE_URL = appConfig.bakingStoreApiUrl;
 
 async function request(path, options = {}) {
-  const token = import.meta.env.VITE_API_TOKEN || authSession.token();
+  const token = appConfig.developmentApiToken || authSession.token();
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
     headers: {
@@ -227,6 +228,7 @@ export const accountingApi = {
   counterpartyList: (params = '') => request(`/counterparties/list${params}`),
   branches: (params = '') => request(`/branches${params}`),
   branchList: (params = '') => request(`/branches/list${params}`),
+  shopBranches: () => request('/integrations/shop-branches'),
   accountTransactions: (id, params = '') => request(`/financial-accounts/${id}/transactions${params}`),
   updatePaymentLineConfirmation: (id, confirmed) => request(`/integrations/customer-payment-lines/${id}/confirmation`, {
     method: 'PUT',
@@ -236,6 +238,12 @@ export const accountingApi = {
   payments: (type) => request(`/payments?type=${type}`),
   paymentRecords: (params = '') => request(`/payments${params}`),
   obligations: (params = '') => request(`/payment-obligations${params}`),
+  customerPaymentExcessAllocations: (params = '') => request(`/customer-payment-excess-allocations${params}`),
+  customerPaymentExcessSettlementOptions: (id) => request(`/customer-payment-excess-allocations/${id}/settlement-options`),
+  settleCustomerPaymentExcessAllocation: (id, payload) => request(`/customer-payment-excess-allocations/${id}/settlements`, {
+    method: 'POST',
+    body: JSON.stringify({ ...payload, idempotency_key: payload.idempotency_key || crypto.randomUUID() }),
+  }),
   journals: (params = '') => request(`/journal-entries${params}`),
   transfers: (params = '') => request(`/account-transfers${params}`),
   createTransfer: (payload) => request('/account-transfers', {
@@ -249,6 +257,10 @@ export const accountingApi = {
     body: JSON.stringify({ reason }),
   }),
   customerRefunds: (params = '') => request(`/customer-refunds${params}`),
+  customerOrderRefundCandidates: (filters = {}) => request('/shopOrderTransaction/fetchOnlineShopOrderRefundTransactionListV2', {
+    method: 'POST',
+    body: JSON.stringify(filters),
+  }),
   createCustomerRefund: (payload) => request('/customer-refunds', {
     method: 'POST',
     headers: { 'Idempotency-Key': crypto.randomUUID() },

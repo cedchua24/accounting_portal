@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import {
   Activity, ArrowDownLeft, ArrowLeft, ArrowLeftRight, ArrowUpRight, BadgeDollarSign,
   Banknote, Bell, BookOpen, Building2, CalendarDays, Check, CheckCircle2, ChevronDown,
-  ChevronRight, CircleHelp, CreditCard, Download, Eye, EyeOff, FileBarChart, Landmark,
+  ChevronLeft, ChevronRight, CircleHelp, CreditCard, Download, Eye, EyeOff, FileBarChart, Landmark,
   LayoutDashboard, Menu, MoreHorizontal, Plus, ReceiptText, RefreshCw,
   LockKeyhole, LogOut, Mail, Search, Settings, ShieldCheck, SlidersHorizontal, Sparkles, Store, Users,
   WalletCards, X, Zap, Pencil, Save, Globe2, RotateCcw, HandCoins, Percent, UserRound,
@@ -23,6 +23,7 @@ import './dashboard-card-activity.css';
 import './delivery-payables.css';
 import { accountingApi, authApi } from './api.js';
 import DeliveryPayablesPage from './delivery-payables.jsx';
+import { DueCalendar, DueViewToggle } from './due-calendar.jsx';
 import ExpensesWorkspace from './expenses.jsx';
 import UserAccountsWorkspace from './user-accounts.jsx';
 import ChequesWorkspace, { ChequeDepositDialog } from './cheques.jsx';
@@ -88,17 +89,18 @@ function pageFromPath(pathname) {
 
 const navGroups = [
   { label: 'Overview', items: [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }] },
-  { label: 'Money', items: [
-    { id: 'user-accounts', label: 'User accounts', icon: Users },
+  { label: 'Essentials', items: [
     { id: 'cash-balance', label: 'Balances', icon: WalletCards },
-    { id: 'payables', label: 'Payables', icon: CalendarDays },
-    { id: 'delivery-payables', label: 'Delivery payables', icon: Truck },
     { id: 'accounts', label: 'Financial accounts', icon: Landmark, count: 8 },
+    { id: 'payables', label: 'Payables', icon: CalendarDays },
     { id: 'collections', label: 'Collections', icon: ArrowDownLeft },
     { id: 'payments', label: 'Payments', icon: BadgeDollarSign },
-    { id: 'refunds', label: 'Customer refunds', icon: RotateCcw },
-    { id: 'reconciliation', label: 'Reconciliation', icon: RefreshCw, count: 6 },
     { id: 'transfers', label: 'Transfer money', icon: ArrowLeftRight },
+    { id: 'reconciliation', label: 'Reconciliation', icon: RefreshCw, count: 6 },
+  ] },
+  { label: 'Operations', items: [
+    { id: 'delivery-payables', label: 'Delivery payables', icon: Truck },
+    { id: 'refunds', label: 'Customer refunds', icon: RotateCcw },
     { id: 'credit-cards', label: 'Credit cards', icon: CreditCard },
     { id: 'loans', label: 'Loans', icon: HandCoins },
     { id: 'cheques', label: 'Cheques', icon: Banknote },
@@ -108,6 +110,7 @@ const navGroups = [
     { id: 'ledger', label: 'General ledger', icon: BookOpen },
     { id: 'reports', label: 'Reports', icon: FileBarChart },
     { id: 'interbranch', label: 'Interbranch', icon: Building2 },
+    { id: 'user-accounts', label: 'User accounts', icon: Users },
   ] },
 ];
 
@@ -772,10 +775,41 @@ function payableMonthBounds(monthValue) {
   return { start: localIsoDate(start), end: localIsoDate(end) };
 }
 
+function normalizePayableDate(value) {
+  if (!value) return '';
+  const raw = String(value).trim();
+  const isoMatch = raw.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (isoMatch) {
+    const parsed = new Date(`${isoMatch[1]}T00:00:00`);
+    return Number.isNaN(parsed.getTime()) ? '' : isoMatch[1];
+  }
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? '' : localIsoDate(parsed);
+}
+
+function payableCalendarDays(monthValue) {
+  const [year, month] = monthValue.split('-').map(Number);
+  const first = new Date(year, month - 1, 1);
+  const start = new Date(first);
+  start.setDate(first.getDate() - first.getDay());
+  return Array.from({ length: 42 }, (_, index) => {
+    const date = new Date(start);
+    date.setDate(start.getDate() + index);
+    return { date, iso: localIsoDate(date), inMonth: date.getMonth() === month - 1 };
+  });
+}
+
+function shiftPayableMonth(monthValue, amount) {
+  const [year, month] = monthValue.split('-').map(Number);
+  const shifted = new Date(year, month - 1 + amount, 1);
+  return localIsoDate(shifted).slice(0, 7);
+}
+
 function PayablesPage() {
   const currentMonth = localIsoDate(new Date()).slice(0, 7);
   const [month, setMonth] = useState(currentMonth);
   const [typeFilter, setTypeFilter] = useState('all');
+  const [viewMode, setViewMode] = useState('list');
   const [search, setSearch] = useState('');
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -808,12 +842,15 @@ function PayablesPage() {
     return () => { current = false; };
   }, [month, refreshVersion]);
 
-  const withinMonth = date => date && date >= bounds.start && date <= bounds.end;
+  const withinMonth = value => {
+    const date = normalizePayableDate(value);
+    return date && date >= bounds.start && date <= bounds.end;
+  };
   const definitions = [
-    { key: 'credit-card', label: 'Credit cards', Icon: CreditCard, href: pagePath('credit-cards', null, { view: 'upcoming' }) },
-    { key: 'loan', label: 'Loans', Icon: HandCoins, href: pagePath('loans', null, { view: 'upcoming' }) },
-    { key: 'cheque', label: 'Cheques', Icon: Banknote, href: pagePath('cheques', null, { view: 'due' }) },
-    { key: 'delivery-fee', label: 'Delivery fees', Icon: Truck, href: pagePath('delivery-payables') },
+    { key: 'credit-card', keyword: 'CC', searchKeywords: ['cc', 'credit card', 'card'], label: 'Credit cards', Icon: CreditCard, href: pagePath('credit-cards', null, { view: 'upcoming' }) },
+    { key: 'loan', keyword: 'LOAN', searchKeywords: ['loan', 'installment'], label: 'Loans', Icon: HandCoins, href: pagePath('loans', null, { view: 'upcoming' }) },
+    { key: 'cheque', keyword: 'CHEQUE', searchKeywords: ['cheque', 'check'], label: 'Cheques', Icon: Banknote, href: pagePath('cheques', null, { view: 'due' }) },
+    { key: 'delivery-fee', keyword: 'DELIVERY', searchKeywords: ['delivery', 'lalamove', 'rider'], label: 'Delivery fees', Icon: Truck, href: pagePath('delivery-payables') },
   ];
   const cardRows = source.cards.filter(item => withinMonth(item.due_date)).map(item => ({
     key: `card-${item.id}`,
@@ -821,7 +858,7 @@ function PayablesPage() {
     title: item.financial_account?.name || 'Credit card statement',
     detail: item.financial_account?.institution?.name || item.number || 'Credit card',
     reference: item.number || item.source_reference || `Statement ${item.id}`,
-    dueDate: item.due_date,
+    dueDate: normalizePayableDate(item.due_date),
     amount: Number(item.balance_due || 0),
     currency: item.currency || 'PHP',
     status: item.status,
@@ -833,19 +870,19 @@ function PayablesPage() {
     title: item.loan_number || item.loan?.number || `Loan ${item.loan_id}`,
     detail: item.party || item.display_person || item.financial_account || 'Borrowed loan',
     reference: `Installment ${item.installment_number || '—'} of ${item.term_months || '—'}`,
-    dueDate: item.due_date,
+    dueDate: normalizePayableDate(item.due_date),
     amount: Number(item.amount_due || 0),
     currency: item.currency || 'PHP',
     status: item.status || (item.is_overdue ? 'overdue' : 'unpaid'),
     href: pagePath('loans', item.loan_id),
-  }));
+  })).filter(item => item.dueDate && withinMonth(item.dueDate));
   const chequeRows = source.cheques.filter(item => withinMonth(item.due_date)).map(item => ({
     key: `cheque-${item.id}`,
     type: 'cheque',
     title: item.cheque_number || `Cheque ${item.id}`,
     detail: item.financial_account?.name || item.counterparty?.name || 'Cheque account',
     reference: item.counterparty?.name || item.payment?.number || 'Outgoing cheque',
-    dueDate: item.due_date,
+    dueDate: normalizePayableDate(item.due_date),
     amount: Number(item.amount || 0),
     currency: item.currency || 'PHP',
     status: item.monitoring_status || item.status,
@@ -853,7 +890,7 @@ function PayablesPage() {
   }));
   const deliveryFeeRows = source.deliveryFees.map(item => {
     const receiptLine = item.payment?.lines?.[0];
-    const dueDate = String(item.payment?.payment_date || item.created_at || '').slice(0, 10);
+    const dueDate = normalizePayableDate(item.payment?.payment_date || item.created_at);
     const branchName = item.payment?.branch?.display_name || item.payment?.branch?.name || 'All branches';
     const receivedMethod = receiptLine?.payment_method?.name || 'Customer payment';
     const receivedAccount = receiptLine?.financial_account?.name || 'Receiving account';
@@ -881,19 +918,33 @@ function PayablesPage() {
   const overallTotal = Object.values(overallByType).reduce((total, value) => total + value, 0);
   const monthlyTotal = monthlyRows.reduce((total, item) => total + item.amount, 0);
   const normalizedSearch = search.trim().toLowerCase();
-  const visibleRows = monthlyRows.filter(item => (typeFilter === 'all' || item.type === typeFilter) && (!normalizedSearch || [item.title, item.detail, item.reference, item.status].some(value => String(value || '').toLowerCase().includes(normalizedSearch))));
+  const visibleRows = monthlyRows.filter(item => {
+    const definition = definitions.find(option => option.key === item.type);
+    const searchable = [item.title, item.detail, item.reference, item.status, definition?.keyword, definition?.label, ...(definition?.searchKeywords || [])];
+    return (typeFilter === 'all' || item.type === typeFilter)
+      && (!normalizedSearch || searchable.some(value => String(value || '').toLowerCase().includes(normalizedSearch)));
+  });
   const selectedMonthLabel = new Intl.DateTimeFormat('en-PH', { month: 'long', year: 'numeric' }).format(new Date(`${bounds.start}T00:00:00`));
+  const todayDate = localIsoDate(new Date());
+  const calendarDays = payableCalendarDays(month);
+  const calendarRows = visibleRows.reduce((days, item) => {
+    if (!days[item.dueDate]) days[item.dueDate] = [];
+    days[item.dueDate].push(item);
+    return days;
+  }, {});
 
   return <main className="content inner-page payables-page">
     <div className="title-row"><div><p className="eyebrow">MONEY</p><h1>Payables</h1><p>Monitor unpaid credit-card statements, borrowed-loan installments, outstanding cheques, and delivery fees collected from customers.</p></div><div className="payables-title-actions"><label>Payable month<input type="month" value={month} onChange={event => setMonth(event.target.value || currentMonth)}/></label><button type="button" className="secondary-button" onClick={() => setRefreshVersion(value => value + 1)} disabled={loading}><RefreshCw className={loading ? 'spin' : ''} size={16}/>Refresh</button></div></div>
     <section className="payables-overview"><article className="overall"><span>Overall unpaid payables</span><strong>{peso.format(overallTotal)}</strong><small>All unpaid balances, regardless of due date</small></article><article className="monthly"><span>Payable within {selectedMonthLabel}</span><strong>{peso.format(monthlyTotal)}</strong><small>{monthlyRows.length} due item{monthlyRows.length === 1 ? '' : 's'} within this month only</small></article></section>
     <section className="payable-type-grid">{definitions.map(definition => { const TypeIcon = definition.Icon; const count = monthlyRows.filter(item => item.type === definition.key).length; return <button type="button" className={`payable-type-card ${typeFilter === definition.key ? 'active' : ''}`} key={definition.key} onClick={() => setTypeFilter(current => current === definition.key ? 'all' : definition.key)}><span><TypeIcon size={18}/></span><div><small>{definition.label}</small><strong>{peso.format(monthByType[definition.key] || 0)}</strong><em>{count} due this month · {peso.format(overallByType[definition.key] || 0)} overall</em></div></button>; })}</section>
     <section className="panel payables-panel">
-      <div className="payables-toolbar"><div><h2>{selectedMonthLabel} payables</h2><p>The table intentionally shows only items due inside the selected month.</p></div><div className="payables-filters"><div className="segmented">{[{ key: 'all', label: 'All' }, ...definitions].map(option => <button type="button" key={option.key} className={typeFilter === option.key ? 'active' : ''} onClick={() => setTypeFilter(option.key)}>{option.label}</button>)}</div><label className="small-search payables-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search account or reference"/></label></div></div>
+      <div className="payables-toolbar payables-calendar-toolbar"><div className="payables-calendar-heading"><div className="payables-month-navigation"><button type="button" aria-label="Previous month" onClick={() => setMonth(value => shiftPayableMonth(value, -1))}><ChevronLeft size={17}/></button><button type="button" className="today-button" onClick={() => setMonth(currentMonth)}>Today</button><button type="button" aria-label="Next month" onClick={() => setMonth(value => shiftPayableMonth(value, 1))}><ChevronRight size={17}/></button></div><div><h2>{selectedMonthLabel}</h2><p>{visibleRows.length} visible due item{visibleRows.length === 1 ? '' : 's'} · {money(visibleRows.reduce((total, item) => total + item.amount, 0), 'PHP')}</p></div></div><div className="payables-view-actions"><div className="payables-view-switch segmented"><button type="button" className={viewMode === 'calendar' ? 'active' : ''} onClick={() => setViewMode('calendar')}><CalendarDays size={14}/>Calendar</button><button type="button" className={viewMode === 'list' ? 'active' : ''} onClick={() => setViewMode('list')}><ReceiptText size={14}/>List</button></div><label className="small-search payables-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search account or reference"/></label></div></div>
+      <div className="payables-filter-bar"><div className="segmented">{[{ key: 'all', label: 'All' }, ...definitions].map(option => <button type="button" key={option.key} className={typeFilter === option.key ? 'active' : ''} onClick={() => setTypeFilter(option.key)}>{option.label}</button>)}</div><div className="payable-calendar-legend">{definitions.map(definition => <span className={definition.key} key={definition.key}><i/>{definition.label}</span>)}</div></div>
       {loading && <div className="account-state"><RefreshCw className="spin" size={22}/><h2>Loading payables…</h2><p>Combining credit-card, loan, cheque, and delivery-fee dues.</p></div>}
       {!loading && error && <div className="account-state error-state"><CircleHelp size={22}/><h2>Payables could not be loaded</h2><p>{error}</p></div>}
       {!loading && !error && visibleRows.length === 0 && <div className="account-state"><CheckCircle2 size={23}/><h2>No payables found</h2><p>No unpaid items match {selectedMonthLabel} and the selected filters.</p></div>}
-      {!loading && !error && visibleRows.length > 0 && <div className="payables-table"><div className="payables-row head"><span>Payable</span><span>Type</span><span>Due date</span><span>Status</span><span>Amount due</span><span/></div>{visibleRows.map(item => { const definition = definitions.find(option => option.key === item.type); const TypeIcon = definition.Icon; const dueDate = new Date(`${item.dueDate}T00:00:00`); const overdue = item.dueDate < localIsoDate(new Date()); return <AppLink href={item.href} className={`payables-row ${overdue ? 'overdue' : ''}`} key={item.key}><span><strong>{item.title}</strong><small>{item.detail}</small><em>{item.reference}</em></span><span className="payables-kind"><i><TypeIcon size={15}/></i><strong>{definition.label}</strong></span><span className="payables-date"><strong>{dueDate.toLocaleDateString('en-PH', { day: '2-digit', month: 'short', year: 'numeric' })}</strong><small>{overdue ? 'Past due' : 'Scheduled'}</small></span><span><b className={`payable-status ${overdue ? 'overdue' : item.status}`}>{overdue ? 'Overdue' : humanize(item.status)}</b></span><span className="payables-amount"><strong>{money(item.amount, item.currency)}</strong><small>Unpaid</small></span><span><ChevronRight size={17}/></span></AppLink>; })}</div>}
+      {!loading && !error && visibleRows.length > 0 && viewMode === 'calendar' && <div className="payable-calendar"><div className="payable-calendar-weekdays">{['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(day => <span key={day}>{day}</span>)}</div><div className="payable-calendar-grid">{calendarDays.map(day => { const dayRows = calendarRows[day.iso] || []; const dayTotal = dayRows.reduce((total, item) => total + item.amount, 0); return <div className={`payable-calendar-day ${day.inMonth ? '' : 'outside'} ${day.iso === todayDate ? 'today' : ''}`} key={day.iso}><div className="payable-calendar-date"><span>{day.date.getDate()}</span>{dayRows.length > 0 && <small>{money(dayTotal, 'PHP')}</small>}</div><div className="payable-calendar-events">{dayRows.slice(0, 3).map(item => { const definition = definitions.find(option => option.key === item.type); const calendarTitle = `${definition?.keyword || 'DUE'} · ${item.title}`; return <AppLink href={item.href} className={`payable-calendar-event ${item.type} ${item.dueDate < todayDate ? 'overdue' : ''}`} title={`${calendarTitle} · ${money(item.amount, item.currency)}`} key={item.key}><i/><span>{calendarTitle}</span><strong>{money(item.amount, item.currency)}</strong></AppLink>; })}{dayRows.length > 3 && <button type="button" className="payable-calendar-more" onClick={() => setViewMode('list')}>+{dayRows.length - 3} more</button>}</div></div>; })}</div></div>}
+      {!loading && !error && visibleRows.length > 0 && viewMode === 'list' && <div className="payables-table"><div className="payables-row head"><span>Payable</span><span>Type</span><span>Due date</span><span>Status</span><span>Amount due</span><span/></div>{visibleRows.map(item => { const definition = definitions.find(option => option.key === item.type); const TypeIcon = definition.Icon; const dueDate = new Date(`${item.dueDate}T00:00:00`); const overdue = item.dueDate < todayDate; return <AppLink href={item.href} className={`payables-row ${overdue ? 'overdue' : ''}`} key={item.key}><span><strong>{item.title}</strong><small>{item.detail}</small><em>{item.reference}</em></span><span className="payables-kind"><i><TypeIcon size={15}/></i><strong>{definition.label}</strong></span><span className="payables-date"><strong>{dueDate.toLocaleDateString('en-PH', { day: '2-digit', month: 'short', year: 'numeric' })}</strong><small>{overdue ? 'Past due' : 'Scheduled'}</small></span><span><b className={`payable-status ${overdue ? 'overdue' : item.status}`}>{overdue ? 'Overdue' : humanize(item.status)}</b></span><span className="payables-amount"><strong>{money(item.amount, item.currency)}</strong><small>Unpaid</small></span><span><ChevronRight size={17}/></span></AppLink>; })}</div>}
     </section>
   </main>;
 }
@@ -3132,6 +3183,7 @@ function CreditCardsPage({ view = 'list' }) {
   const [settlementExpenseItems, setSettlementExpenseItems] = useState([]);
   const [settlementExpenseLoading, setSettlementExpenseLoading] = useState(false);
   const [editCard, setEditCard] = useState(null);
+  const [dueView, setDueView] = useState('list');
 
   useEffect(() => {
     let current = true;
@@ -3200,6 +3252,20 @@ function CreditCardsPage({ view = 'list' }) {
   const totalAvailable = visibleCards.reduce((sum, card) => sum + Number(card.available_credit || 0), 0);
   const urgentCount = visibleCards.filter(card => ['OVERDUE', 'DUE_TODAY', 'DUE_URGENT', 'DUE_SOON'].includes(card.due_status)).length;
   const summaryMoney = value => summaryCurrency ? money(value, summaryCurrency) : '—';
+  const creditDueItems = visibleCards.map(card => {
+    const identity = creditCardIdentity(card, institutions);
+    const dueDate = card.nearest_payable_due_date ?? card.nearest_due_date;
+    return {
+      key: `credit-card-${card.id}`,
+      dueDate,
+      title: identity.accountName,
+      amount: card.nearest_payable_amount ?? card.next_due_amount ?? card.amount_due,
+      currency: card.currency,
+      keyword: 'CC',
+      tone: card.due_status === 'OVERDUE' ? 'credit-card overdue' : 'credit-card',
+      href: pagePath('credit-cards', card.id, { asOf }),
+    };
+  }).filter(item => item.dueDate && Number(item.amount || 0) > 0);
   const openDeposit = (cardId, amount = '') => {
     setDepositCardId(cardId ? String(cardId) : '');
     setDepositAmount(amount ? String(amount) : '');
@@ -3266,6 +3332,7 @@ function CreditCardsPage({ view = 'list' }) {
           </select>
           <label className="credit-as-of"><span>As of</span><input type="date" value={asOf} onChange={event => setAsOf(event.target.value)}/></label>
           <button className="icon-button" onClick={() => setRefreshVersion(version => version + 1)} disabled={loading} aria-label="Refresh credit cards"><RefreshCw className={loading ? 'spin' : ''} size={17}/></button>
+          {upcomingOnly && <DueViewToggle value={dueView} onChange={setDueView}/>}
         </div>
       </div>
 
@@ -3273,7 +3340,7 @@ function CreditCardsPage({ view = 'list' }) {
       {!loading && error && <div className="credit-list-state error-state"><CircleHelp size={24}/><strong>Credit cards could not be loaded</strong><span>{error.status === 401 ? 'Your session is not authorized to view credit cards. Please sign in again or check the API token.' : error.message || 'The credit-card API did not respond.'}</span><button className="secondary-button" onClick={() => setRefreshVersion(version => version + 1)}><RefreshCw size={16}/>Try again</button></div>}
       {!loading && !error && visibleCards.length === 0 && <div className="credit-list-state"><CreditCard size={25}/><strong>{upcomingOnly ? 'No upcoming credit card dues' : 'No credit cards found'}</strong><span>{upcomingOnly ? `No cards have a payable balance as of ${calendarDate(asOf)}.` : institutionId ? `No cards from ${selectedInstitution?.displayName || 'this institution'} are available as of ${calendarDate(asOf)}.` : `No credit cards are available as of ${calendarDate(asOf)}.`}</span>{institutionId && <button className="secondary-button" onClick={() => setInstitutionId('')}>Show all institutions</button>}</div>}
 
-      {!loading && !error && visibleCards.length > 0 && <div className="credit-list" role="table" aria-label="Credit cards">
+      {!loading && !error && visibleCards.length > 0 && (!upcomingOnly || dueView === 'list') && <div className="credit-list" role="table" aria-label="Credit cards">
         <div className="credit-list-row credit-list-head" role="row">
           <span role="columnheader">Card / Institution</span>
           <span role="columnheader">Account holder</span>
@@ -3327,6 +3394,7 @@ function CreditCardsPage({ view = 'list' }) {
           </AppLink>;
         })}
       </div>}
+      {!loading && !error && upcomingOnly && dueView === 'calendar' && <DueCalendar items={creditDueItems} emptyCopy="No credit-card dues are scheduled in this month."/>}
     </section>
     {depositOpen && <CreditCardDepositDialog
       cards={cards}
@@ -4764,6 +4832,7 @@ function LoanUpcomingDuesPage({ onSelectLoan, onAddLoan }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshVersion, setRefreshVersion] = useState(0);
+  const [dueView, setDueView] = useState('list');
   useEffect(() => {
     let current = true;
     accountingApi.financialAccounts('?active=1').then(response => {
@@ -4840,6 +4909,16 @@ function LoanUpcomingDuesPage({ onSelectLoan, onAddLoan }) {
     return () => { current = false; };
   }, [filters.day_from, filters.day_to, filters.as_of_date, filters.include_overdue, refreshVersion]);
   const dues = (result.data || []).filter(item => (!filters.direction || item.direction === filters.direction) && (!filters.financial_account_id || String(item.financial_account_id) === String(filters.financial_account_id))).sort((first, second) => String(first.due_date || '').localeCompare(String(second.due_date || '')) || Number(first.id || 0) - Number(second.id || 0));
+  const loanDueItems = dues.map(item => ({
+    key: `loan-${item.id}`,
+    dueDate: item.due_date,
+    title: item.party || item.loan_number,
+    amount: item.amount_due,
+    currency: item.currency,
+    keyword: 'LOAN',
+    tone: item.is_overdue ? 'loan overdue' : 'loan',
+    href: pagePath('loans', item.loan_id),
+  }));
   const currency = dues[0]?.currency || 'PHP';
   const recordedPayments = dues.reduce((sum, item) => sum + Number(item.paid_amount || 0), 0);
   const paymentEntryCount = dues.reduce((sum, item) => sum + (item.payment_entries || []).length, 0);
@@ -4862,11 +4941,11 @@ function LoanUpcomingDuesPage({ onSelectLoan, onAddLoan }) {
       <article><span>Payments recorded</span><strong>{money(recordedPayments, currency)}</strong><small>{paymentEntryCount} payment entr{paymentEntryCount === 1 ? 'y' : 'ies'}{totalOverpayments > 0 ? ` · ${money(totalOverpayments, currency)} overpaid` : ''}</small></article>
     </section>
     <section className="panel loan-due-panel">
-      <div className="loan-due-filters"><label>From<input name="day_from" type="date" value={filters.day_from} onChange={updateFilter}/></label><label>Through<input name="day_to" type="date" min={filters.day_from} value={filters.day_to} onChange={updateFilter}/></label><label>As of<input name="as_of_date" type="date" value={filters.as_of_date} onChange={updateFilter}/></label><label>Direction<select name="direction" value={filters.direction} onChange={updateFilter}><option value="">All directions</option><option value="lent">Incoming</option><option value="borrowed">Outgoing</option></select></label><label>Financial account<select name="financial_account_id" value={filters.financial_account_id} onChange={updateFilter}><option value="">All accounts</option>{accountChoices.map(account => <option key={account.id} value={account.id}>{financialAccountOptionLabel(account)}</option>)}</select></label><label className="loan-overdue-toggle"><input name="include_overdue" type="checkbox" checked={filters.include_overdue} onChange={event => setFilters(current => ({ ...current, include_overdue: event.target.checked }))}/><span>Include older overdue</span></label><button className="icon-button" onClick={() => setRefreshVersion(value => value + 1)} aria-label="Refresh upcoming dues"><RefreshCw className={loading ? 'spin' : ''} size={17}/></button></div>
+      <div className="loan-due-filters"><label>From<input name="day_from" type="date" value={filters.day_from} onChange={updateFilter}/></label><label>Through<input name="day_to" type="date" min={filters.day_from} value={filters.day_to} onChange={updateFilter}/></label><label>As of<input name="as_of_date" type="date" value={filters.as_of_date} onChange={updateFilter}/></label><label>Direction<select name="direction" value={filters.direction} onChange={updateFilter}><option value="">All directions</option><option value="lent">Incoming</option><option value="borrowed">Outgoing</option></select></label><label>Financial account<select name="financial_account_id" value={filters.financial_account_id} onChange={updateFilter}><option value="">All accounts</option>{accountChoices.map(account => <option key={account.id} value={account.id}>{financialAccountOptionLabel(account)}</option>)}</select></label><label className="loan-overdue-toggle"><input name="include_overdue" type="checkbox" checked={filters.include_overdue} onChange={event => setFilters(current => ({ ...current, include_overdue: event.target.checked }))}/><span>Include older overdue</span></label><button className="icon-button" onClick={() => setRefreshVersion(value => value + 1)} aria-label="Refresh upcoming dues"><RefreshCw className={loading ? 'spin' : ''} size={17}/></button><DueViewToggle value={dueView} onChange={setDueView}/></div>
       {loading && <div className="transaction-state"><RefreshCw className="spin" size={21}/><strong>Loading upcoming dues…</strong></div>}
       {!loading && error && <div className="transaction-state error-state"><CircleHelp size={21}/><strong>Unable to load upcoming dues</strong><span>{error}</span></div>}
       {!loading && !error && dues.length === 0 && <div className="loan-empty"><span><CalendarDays size={23}/></span><h2>No loan payments due</h2><p>There are no unpaid installments from {calendarDate(filters.day_from)} through {calendarDate(filters.day_to)}.</p></div>}
-      {!loading && !error && dues.length > 0 && <div className="loan-due-list">
+      {!loading && !error && dues.length > 0 && dueView === 'list' && <div className="loan-due-list">
         <div className="loan-due-row loan-due-head"><span>Due</span><span>Loan / funding</span><span>User account</span><span>Installment</span><span>Payment progress</span><span>Late charges</span><span>Total due</span><span/></div>
         {dues.map(item => {
           const methods = [...new Set((item.payment_entries || []).map(entry => entry.payment_method?.name || entry.payment_method_name).filter(Boolean))];
@@ -4884,6 +4963,7 @@ function LoanUpcomingDuesPage({ onSelectLoan, onAddLoan }) {
           </AppLink>;
         })}
       </div>}
+      {!loading && !error && dueView === 'calendar' && <DueCalendar items={loanDueItems} emptyCopy="No loan installments are scheduled in this month."/>}
     </section>
   </main>;
 }

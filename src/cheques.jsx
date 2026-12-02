@@ -3,6 +3,7 @@ import { AlertCircle, ArrowDownLeft, ArrowLeft, ArrowUpRight, Banknote, Building
 import { accountingApi } from './api.js';
 import { AppLink, pagePath } from './navigation.jsx';
 import { financialAccountOptionLabel as sharedFinancialAccountOptionLabel } from './financial-account-labels.js';
+import { DueCalendar, DueViewToggle } from './due-calendar.jsx';
 import './cheque-due-date.css';
 
 const today = () => {
@@ -325,6 +326,7 @@ function ChequeRegister({ dueOnly = false }) {
   const [rows, setRows] = useState([]); const [summary, setSummary] = useState(null); const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [refreshVersion, setRefreshVersion] = useState(0);
   const [depositOpen, setDepositOpen] = useState(false);
+  const [dueView, setDueView] = useState('list');
   useEffect(() => { accountingApi.branches('?per_page=100').then(payload => setBranches(recordsOf(payload))).catch(() => {}); }, []);
   useEffect(() => {
     let current = true; setLoading(true); setError('');
@@ -337,6 +339,15 @@ function ChequeRegister({ dueOnly = false }) {
     return () => { current = false; };
   }, [filters, refreshVersion]);
   const visibleRows = useMemo(() => !dueOnly || dueTab === 'all' ? rows : rows.filter(item => item.monitoring_status === dueTab), [rows, dueOnly, dueTab]);
+  const chequeDueItems = visibleRows.map(cheque => ({
+    key: `cheque-${cheque.id}`,
+    dueDate: cheque.due_date,
+    title: cheque.cheque_number || cheque.counterparty?.name || 'Unnumbered cheque',
+    amount: cheque.outstanding_amount ?? cheque.amount,
+    currency: cheque.currency,
+    keyword: 'CHEQUE',
+    tone: cheque.monitoring_status === 'overdue' ? 'cheque overdue' : 'cheque',
+  }));
   const update = event => setFilters(current => ({ ...current, [event.target.name]: event.target.value }));
   const remove = async cheque => {
     if (!window.confirm(`Delete cheque ${cheque.cheque_number}? This cannot be undone.`)) return;
@@ -347,8 +358,9 @@ function ChequeRegister({ dueOnly = false }) {
     <ChequeSummary summary={summary} loading={loading}/>
     <section className="panel cheque-register-panel">
       {dueOnly && <div className="cheque-due-tabs">{[['all', 'All outstanding'], ['overdue', 'Overdue'], ['due_today', 'Due today'], ['upcoming', 'Upcoming']].map(([value, label]) => <button key={value} className={dueTab === value ? 'active' : ''} onClick={() => setDueTab(value)}>{label}<span>{value === 'all' ? rows.length : rows.filter(item => item.monitoring_status === value).length}</span></button>)}</div>}
-      <div className="cheque-filters">{!dueOnly && <label>Status<select name="status" value={filters.status} onChange={update}><option value="">All statuses</option><option value="outstanding">Outstanding</option><option value="overdue">Overdue</option><option value="pending">Pending</option><option value="deposited">Deposited</option><option value="paid">Paid</option><option value="bounced">Bounced</option><option value="cancelled">Cancelled</option></select></label>}<label>Branch<select name="branch_id" value={filters.branch_id} onChange={update}><option value="">All branches</option>{branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label><label>Due from<input name="due_from" type="date" value={filters.due_from} onChange={update}/></label><label>Due to<input name="due_to" type="date" min={filters.due_from || undefined} value={filters.due_to} onChange={update}/></label><label className="cheque-search"><span>Search</span><div><Search size={15}/><input name="search" value={filters.search} onChange={update} placeholder="Cheque number"/></div></label><button className="icon-button" onClick={() => setRefreshVersion(value => value + 1)} aria-label="Refresh cheques"><RefreshCw className={loading ? 'spin' : ''} size={17}/></button></div>
-      <ChequeTable rows={visibleRows} loading={loading} error={error} onRefresh={() => setRefreshVersion(value => value + 1)} onSettled={() => setRefreshVersion(value => value + 1)} onDelete={remove} emptyCopy={dueOnly ? 'There are no outstanding cheques in this due-date view.' : undefined}/>
+      <div className="cheque-filters">{!dueOnly && <label>Status<select name="status" value={filters.status} onChange={update}><option value="">All statuses</option><option value="outstanding">Outstanding</option><option value="overdue">Overdue</option><option value="pending">Pending</option><option value="deposited">Deposited</option><option value="paid">Paid</option><option value="bounced">Bounced</option><option value="cancelled">Cancelled</option></select></label>}<label>Branch<select name="branch_id" value={filters.branch_id} onChange={update}><option value="">All branches</option>{branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label><label>Due from<input name="due_from" type="date" value={filters.due_from} onChange={update}/></label><label>Due to<input name="due_to" type="date" min={filters.due_from || undefined} value={filters.due_to} onChange={update}/></label><label className="cheque-search"><span>Search</span><div><Search size={15}/><input name="search" value={filters.search} onChange={update} placeholder="Cheque number"/></div></label><button className="icon-button" onClick={() => setRefreshVersion(value => value + 1)} aria-label="Refresh cheques"><RefreshCw className={loading ? 'spin' : ''} size={17}/></button>{dueOnly && <DueViewToggle value={dueView} onChange={setDueView}/>}</div>
+      {(!dueOnly || dueView === 'list') && <ChequeTable rows={visibleRows} loading={loading} error={error} onRefresh={() => setRefreshVersion(value => value + 1)} onSettled={() => setRefreshVersion(value => value + 1)} onDelete={remove} emptyCopy={dueOnly ? 'There are no outstanding cheques in this due-date view.' : undefined}/>} 
+      {dueOnly && !loading && !error && dueView === 'calendar' && <DueCalendar items={chequeDueItems} emptyCopy="No cheques are scheduled in this month."/>}
     </section>
     {depositOpen && <ChequeDepositDialog onClose={() => setDepositOpen(false)} onDeposited={() => { setDepositOpen(false); setRefreshVersion(value => value + 1); }}/>}
   </main>;

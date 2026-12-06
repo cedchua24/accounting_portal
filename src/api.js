@@ -60,6 +60,7 @@ export const bakingStoreApi = {
 };
 
 export const accountingApi = {
+  cashForecast: (params = '') => request(`/forecast/cash${params}`),
   collections: (params = '') => request(`/collections${params}`),
   dashboardTotalCashBalance: (dayFrom, dayTo) => {
     const params = new URLSearchParams();

@@ -1,0 +1,26 @@
+.forecast-money-overview { margin-bottom:16px; overflow:hidden; border:1px solid #d8e3dc; border-radius:16px; background:#fff; box-shadow:0 8px 24px rgba(30,73,55,.06) }
+.forecast-money-focus { display:grid; grid-template-columns:1.08fr 1fr 1.08fr }
+.forecast-money-focus article { min-height:138px; padding:24px 26px; display:flex; flex-direction:column; justify-content:center; gap:7px; border-right:1px solid #dfe7e2 }
+.forecast-money-focus article:last-child { border-right:0 }
+.forecast-money-focus span,.forecast-money-support span { font-size:11px; font-weight:800; letter-spacing:.02em }
+.forecast-money-focus strong { font-size:31px; line-height:1.1 }
+.forecast-money-focus small,.forecast-money-support small { color:#718078; font-size:10px; line-height:1.4 }
+.forecast-money-focus .money-ready { background:linear-gradient(135deg,#1b5c45,#267256); color:#fff }
+.forecast-money-focus .money-ready small { color:#d9eee5 }
+.money-due strong { color:#183d2f }
+.forecast-money-focus .money-needed { background:#fff1ed; color:#a34236 }
+.fully-funded .forecast-money-focus .money-needed { background:#edf7f2; color:#256d51 }
+.forecast-funding-status { padding:14px 25px 16px; border-top:1px solid #e2e8e4; border-bottom:1px solid #e2e8e4; background:#f8faf9 }
+.forecast-funding-status>div:first-child { display:flex; align-items:flex-end; justify-content:space-between; gap:18px; margin-bottom:9px }
+.forecast-funding-status span { display:flex; align-items:baseline; gap:9px }
+.forecast-funding-status b,.forecast-funding-status strong { color:#225f48; font-size:12px }
+.needs-funds .forecast-funding-status strong { color:#a95322 }
+.forecast-funding-status small { color:#76857d; font-size:10px }
+.forecast-funding-track { height:9px; overflow:hidden; border-radius:99px; background:#e1e8e4 }
+.forecast-funding-track i { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#2e7659,#4a9675) }
+.forecast-money-support { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); background:#fff }
+.forecast-money-support article { padding:14px 25px; display:grid; grid-template-columns:1fr auto; align-items:center; gap:3px 18px; border-right:1px solid #e2e8e4 }
+.forecast-money-support article:last-child { border-right:0 }
+.forecast-money-support strong { grid-row:1 / span 2; grid-column:2; font-size:18px; color:#1d4f3d }
+@media(max-width:900px){.forecast-money-focus{grid-template-columns:1fr}.forecast-money-focus article{min-height:auto;border-right:0;border-bottom:1px solid #dfe7e2}}
+@media(max-width:650px){.forecast-money-support{grid-template-columns:1fr}.forecast-money-support article{border-right:0;border-bottom:1px solid #e2e8e4}.forecast-funding-status>div:first-child,.forecast-funding-status span{align-items:flex-start;flex-direction:column;gap:4px}}

@@ -7,7 +7,7 @@ import {
   LayoutDashboard, Menu, MoreHorizontal, Plus, ReceiptText, RefreshCw,
   LockKeyhole, LogOut, Mail, Search, Settings, ShieldCheck, SlidersHorizontal, Sparkles, Store, Users,
   WalletCards, X, Zap, Pencil, Save, Globe2, RotateCcw, HandCoins, Percent, UserRound,
-  BriefcaseBusiness, FolderTree, Tags, TableProperties, Truck
+  BriefcaseBusiness, FolderTree, Tags, TableProperties, Truck, TrendingUp
 } from 'lucide-react';
 import './styles.css';
 import './financial-accounts.css';
@@ -23,6 +23,7 @@ import './dashboard-card-activity.css';
 import './delivery-payables.css';
 import { accountingApi, authApi } from './api.js';
 import DeliveryPayablesPage from './delivery-payables.jsx';
+import ForecastPage from './forecast.jsx';
 import { DueCalendar, DueViewToggle } from './due-calendar.jsx';
 import ExpensesWorkspace from './expenses.jsx';
 import UserAccountsWorkspace from './user-accounts.jsx';
@@ -93,6 +94,7 @@ const navGroups = [
     { id: 'cash-balance', label: 'Balances', icon: WalletCards },
     { id: 'accounts', label: 'Financial accounts', icon: Landmark, count: 8 },
     { id: 'payables', label: 'Payables', icon: CalendarDays },
+    { id: 'forecast', label: 'Forecasting', icon: TrendingUp },
     { id: 'collections', label: 'Collections', icon: ArrowDownLeft },
     { id: 'payments', label: 'Payments', icon: BadgeDollarSign },
     { id: 'transfers', label: 'Transfer money', icon: ArrowLeftRight },
@@ -177,16 +179,16 @@ function Sidebar({ active, currentPath, setActive, open, close, user, onLogout }
             {refundMenuOpen && <div className="nav-submenu"><AppLink href={pagePath('refunds')} className={active === 'refunds' ? 'active' : ''} aria-current={active === 'refunds' ? 'page' : undefined} onNavigate={close}><Plus size={14}/><span>Add refund</span></AppLink><AppLink href={pagePath('refund-list')} className={active === 'refund-list' ? 'active' : ''} aria-current={active === 'refund-list' ? 'page' : undefined} onNavigate={close}><ReceiptText size={14}/><span>Refund list</span></AppLink></div>}
           </div> : item.id === 'transfers' ? <div className="nav-dropdown" key={item.id}>
             <button type="button" className={`nav-dropdown-toggle ${selectedItem === 'transfers' ? 'parent-active' : ''}`} aria-expanded={transferMenuOpen} onClick={() => setTransferMenuOpen(value => !value)}><item.icon size={18}/><span>{item.label}</span><ChevronDown className={transferMenuOpen ? 'open' : ''} size={15}/></button>
-            {transferMenuOpen && <div className="nav-submenu"><AppLink href={pagePath('transfers')} className={active === 'transfers' ? 'active' : ''} aria-current={active === 'transfers' ? 'page' : undefined} onNavigate={close}><Plus size={14}/><span>Add transfer</span></AppLink><AppLink href={pagePath('transfer-history')} className={active === 'transfer-history' ? 'active' : ''} aria-current={active === 'transfer-history' ? 'page' : undefined} onNavigate={close}><ReceiptText size={14}/><span>History</span></AppLink></div>}
+            {transferMenuOpen && <div className="nav-submenu"><AppLink href={pagePath('transfer-history')} className={active === 'transfer-history' ? 'active' : ''} aria-current={active === 'transfer-history' ? 'page' : undefined} onNavigate={close}><ReceiptText size={14}/><span>History</span></AppLink></div>}
           </div> : item.id === 'credit-cards' ? <div className="nav-dropdown" key={item.id}>
             <button type="button" className={`nav-dropdown-toggle ${selectedItem === 'credit-cards' ? 'parent-active' : ''}`} aria-expanded={creditCardMenuOpen} onClick={() => setCreditCardMenuOpen(value => !value)}><item.icon size={18}/><span>{item.label}</span><ChevronDown className={creditCardMenuOpen ? 'open' : ''} size={15}/></button>
-            {creditCardMenuOpen && <div className="nav-submenu"><AppLink href={pagePath('credit-cards', null, { view: 'new' })} className={currentPath === '/credit-cards/new' ? 'active' : ''} aria-current={currentPath === '/credit-cards/new' ? 'page' : undefined} onNavigate={close}><Plus size={14}/><span>New transaction</span></AppLink><AppLink href={pagePath('credit-cards')} className={currentPath === '/credit-cards' || /^\/credit-cards\/(?!new$|upcoming$|paid$)[^/]+(?:\/adjustments)?$/.test(currentPath) ? 'active' : ''} aria-current={currentPath === '/credit-cards' ? 'page' : undefined} onNavigate={close}><ReceiptText size={14}/><span>Credit card accounts</span></AppLink><AppLink href={pagePath('credit-cards', null, { view: 'upcoming' })} className={currentPath === '/credit-cards/upcoming' ? 'active' : ''} aria-current={currentPath === '/credit-cards/upcoming' ? 'page' : undefined} onNavigate={close}><CalendarDays size={14}/><span>Upcoming dues</span></AppLink><AppLink href={pagePath('credit-cards', null, { view: 'paid' })} className={currentPath === '/credit-cards/paid' ? 'active' : ''} aria-current={currentPath === '/credit-cards/paid' ? 'page' : undefined} onNavigate={close}><CheckCircle2 size={14}/><span>Paid transactions</span></AppLink></div>}
+            {creditCardMenuOpen && <div className="nav-submenu"><AppLink href={pagePath('credit-cards')} className={currentPath === '/credit-cards' || /^\/credit-cards\/(?!new$|upcoming$|paid$)[^/]+(?:\/adjustments)?$/.test(currentPath) ? 'active' : ''} aria-current={currentPath === '/credit-cards' ? 'page' : undefined} onNavigate={close}><ReceiptText size={14}/><span>Credit card accounts</span></AppLink><AppLink href={pagePath('credit-cards', null, { view: 'upcoming' })} className={currentPath === '/credit-cards/upcoming' ? 'active' : ''} aria-current={currentPath === '/credit-cards/upcoming' ? 'page' : undefined} onNavigate={close}><CalendarDays size={14}/><span>Upcoming dues</span></AppLink><AppLink href={pagePath('credit-cards', null, { view: 'paid' })} className={currentPath === '/credit-cards/paid' ? 'active' : ''} aria-current={currentPath === '/credit-cards/paid' ? 'page' : undefined} onNavigate={close}><CheckCircle2 size={14}/><span>Paid transactions</span></AppLink></div>}
           </div> : item.id === 'loans' ? <div className="nav-dropdown" key={item.id}>
             <button type="button" className={`nav-dropdown-toggle ${selectedItem === 'loans' ? 'parent-active' : ''}`} aria-expanded={loanMenuOpen} onClick={() => setLoanMenuOpen(value => !value)}><item.icon size={18}/><span>{item.label}</span><ChevronDown className={loanMenuOpen ? 'open' : ''} size={15}/></button>
-            {loanMenuOpen && <div className="nav-submenu"><AppLink href={pagePath('loans', null, { view: 'new' })} className={currentPath === '/loans/new' ? 'active' : ''} aria-current={currentPath === '/loans/new' ? 'page' : undefined} onNavigate={close}><Plus size={14}/><span>Add loan</span></AppLink><AppLink href={pagePath('loans')} className={currentPath === '/loans' || /^\/loans\/(?!new$|upcoming$|paid$)[^/]+$/.test(currentPath) ? 'active' : ''} aria-current={currentPath === '/loans' ? 'page' : undefined} onNavigate={close}><ReceiptText size={14}/><span>Loan list</span></AppLink><AppLink href={pagePath('loans', null, { view: 'upcoming' })} className={currentPath === '/loans/upcoming' ? 'active' : ''} aria-current={currentPath === '/loans/upcoming' ? 'page' : undefined} onNavigate={close}><CalendarDays size={14}/><span>Upcoming dues</span></AppLink><AppLink href={pagePath('loans', null, { view: 'paid' })} className={currentPath === '/loans/paid' ? 'active' : ''} aria-current={currentPath === '/loans/paid' ? 'page' : undefined} onNavigate={close}><CheckCircle2 size={14}/><span>Paid loans</span></AppLink></div>}
+            {loanMenuOpen && <div className="nav-submenu"><AppLink href={pagePath('loans')} className={currentPath === '/loans' || /^\/loans\/(?!new$|upcoming$|paid$)[^/]+$/.test(currentPath) ? 'active' : ''} aria-current={currentPath === '/loans' ? 'page' : undefined} onNavigate={close}><ReceiptText size={14}/><span>Loan list</span></AppLink><AppLink href={pagePath('loans', null, { view: 'upcoming' })} className={currentPath === '/loans/upcoming' ? 'active' : ''} aria-current={currentPath === '/loans/upcoming' ? 'page' : undefined} onNavigate={close}><CalendarDays size={14}/><span>Upcoming dues</span></AppLink><AppLink href={pagePath('loans', null, { view: 'paid' })} className={currentPath === '/loans/paid' ? 'active' : ''} aria-current={currentPath === '/loans/paid' ? 'page' : undefined} onNavigate={close}><CheckCircle2 size={14}/><span>Paid loans</span></AppLink></div>}
           </div> : item.id === 'cheques' ? <div className="nav-dropdown" key={item.id}>
             <button type="button" className={`nav-dropdown-toggle ${selectedItem === 'cheques' ? 'parent-active' : ''}`} aria-expanded={chequeMenuOpen} onClick={() => setChequeMenuOpen(value => !value)}><item.icon size={18}/><span>{item.label}</span><ChevronDown className={chequeMenuOpen ? 'open' : ''} size={15}/></button>
-            {chequeMenuOpen && <div className="nav-submenu"><AppLink href={pagePath('cheques', null, { view: 'new' })} className={currentPath === '/cheques/new' ? 'active' : ''} onNavigate={close}><Plus size={14}/><span>Add cheque</span></AppLink><AppLink href={pagePath('cheques', null, { view: 'checking-accounts' })} className={currentPath === '/cheques/checking-accounts' || /^\/cheques\/checking-accounts\/[^/]+$/.test(currentPath) ? 'active' : ''} onNavigate={close}><Landmark size={14}/><span>Checking accounts</span></AppLink><AppLink href={pagePath('cheques')} className={currentPath === '/cheques' ? 'active' : ''} onNavigate={close}><ReceiptText size={14}/><span>Cheque list</span></AppLink><AppLink href={pagePath('cheques', null, { view: 'due' })} className={currentPath === '/cheques/due' || /^\/cheques\/banks\/[^/]+\/dues$/.test(currentPath) ? 'active' : ''} onNavigate={close}><CalendarDays size={14}/><span>Cheque due</span></AppLink><AppLink href={pagePath('cheques', null, { view: 'paid' })} className={currentPath === '/cheques/paid' || /^\/cheques\/paid\/[^/]+$/.test(currentPath) ? 'active' : ''} onNavigate={close}><CheckCircle2 size={14}/><span>Cheque paid</span></AppLink></div>}
+            {chequeMenuOpen && <div className="nav-submenu"><AppLink href={pagePath('cheques', null, { view: 'checking-accounts' })} className={currentPath === '/cheques/checking-accounts' || /^\/cheques\/checking-accounts\/[^/]+$/.test(currentPath) ? 'active' : ''} onNavigate={close}><Landmark size={14}/><span>Checking accounts</span></AppLink><AppLink href={pagePath('cheques')} className={currentPath === '/cheques' ? 'active' : ''} onNavigate={close}><ReceiptText size={14}/><span>Cheque list</span></AppLink><AppLink href={pagePath('cheques', null, { view: 'due' })} className={currentPath === '/cheques/due' || /^\/cheques\/banks\/[^/]+\/dues$/.test(currentPath) ? 'active' : ''} onNavigate={close}><CalendarDays size={14}/><span>Cheque due</span></AppLink><AppLink href={pagePath('cheques', null, { view: 'paid' })} className={currentPath === '/cheques/paid' || /^\/cheques\/paid\/[^/]+$/.test(currentPath) ? 'active' : ''} onNavigate={close}><CheckCircle2 size={14}/><span>Cheque paid</span></AppLink></div>}
           </div> : item.id === 'expenses' ? <div className="nav-dropdown expense-nav" key={item.id}>
             <button type="button" className={`nav-dropdown-toggle ${selectedItem === 'expenses' ? 'parent-active' : ''}`} aria-expanded={expenseMenuOpen} onClick={() => setExpenseMenuOpen(value => !value)}><item.icon size={18}/><span>{item.label}</span><ChevronDown className={expenseMenuOpen ? 'open' : ''} size={15}/></button>
             {expenseMenuOpen && <div className="nav-submenu expense-nav-submenu"><AppLink href={pagePath('expenses', null, { view: 'chart-accounts' })} className={currentPath === '/expenses/chart-accounts' ? 'active' : ''} aria-current={currentPath === '/expenses/chart-accounts' ? 'page' : undefined} onNavigate={close}><FolderTree size={14}/><span>Chart of Accounts</span></AppLink><AppLink href={pagePath('expenses', null, { view: 'types' })} className={currentPath === '/expenses/types' ? 'active' : ''} aria-current={currentPath === '/expenses/types' ? 'page' : undefined} onNavigate={close}><Tags size={14}/><span>Expense Type</span></AppLink><AppLink href={pagePath('expenses', null, { view: 'categories' })} className={currentPath === '/expenses/categories' ? 'active' : ''} aria-current={currentPath === '/expenses/categories' ? 'page' : undefined} onNavigate={close}><TableProperties size={14}/><span>Expense Category</span></AppLink><AppLink href={pagePath('expenses', null, { view: 'items' })} className={currentPath === '/expenses/items' ? 'active' : ''} aria-current={currentPath === '/expenses/items' ? 'page' : undefined} onNavigate={close}><ReceiptText size={14}/><span>Expense</span></AppLink><AppLink href={pagePath('expenses', null, { view: 'ledger' })} className={currentPath === '/expenses' || currentPath === '/expenses/ledger' || currentPath === '/expenses/approvals' ? 'active' : ''} aria-current={currentPath === '/expenses' || currentPath === '/expenses/ledger' ? 'page' : undefined} onNavigate={close}><BadgeDollarSign size={14}/><span>Expense Transaction</span></AppLink></div>}
@@ -205,7 +207,7 @@ function Sidebar({ active, currentPath, setActive, open, close, user, onLogout }
   </>;
 }
 
-function Header({ active, onMenu, onNew, onChequeDeposit, isCheckingAccounts = false }) {
+function Header({ active, onMenu, onChequeDeposit, isCheckingAccounts = false }) {
   const title = navGroups.flatMap(g => g.items).find(i => i.id === active)?.label || standalonePageTitles[active] || 'Dashboard';
   return <header>
     <button className="menu-button" onClick={onMenu}><Menu size={21}/></button>
@@ -213,9 +215,7 @@ function Header({ active, onMenu, onNew, onChequeDeposit, isCheckingAccounts = f
     <div className="header-actions">
       <label className="search-box"><Search size={17}/><input placeholder="Search anything…"/><kbd>⌘ K</kbd></label>
       <button className="icon-button" aria-label="Notifications"><Bell size={19}/><span className="notification-dot"/></button>
-      {isCheckingAccounts
-        ? <button className="primary-button" onClick={onChequeDeposit}><Banknote size={18}/>Deposit balance</button>
-        : <button className="primary-button" onClick={onNew}><Plus size={18}/>New transaction</button>}
+      {isCheckingAccounts && <button className="primary-button" onClick={onChequeDeposit}><Banknote size={18}/>Deposit balance</button>}
     </div>
   </header>;
 }
@@ -775,6 +775,36 @@ function payableMonthBounds(monthValue) {
   return { start: localIsoDate(start), end: localIsoDate(end) };
 }
 
+function payableWeekBounds(anchorValue) {
+  const anchor = new Date(`${anchorValue}T00:00:00`);
+  const start = new Date(anchor);
+  start.setDate(anchor.getDate() + (anchor.getDay() === 0 ? -6 : 1 - anchor.getDay()));
+  const end = new Date(start);
+  end.setDate(start.getDate() + 6);
+  return { start: localIsoDate(start), end: localIsoDate(end) };
+}
+
+function payableWeekValue(anchorValue) {
+  const date = new Date(`${anchorValue}T00:00:00`);
+  date.setDate(date.getDate() + 3 - ((date.getDay() + 6) % 7));
+  const weekYear = date.getFullYear();
+  const weekOne = new Date(weekYear, 0, 4);
+  const weekNumber = 1 + Math.round(((date - weekOne) / 86400000 - 3 + ((weekOne.getDay() + 6) % 7)) / 7);
+  return `${weekYear}-W${String(weekNumber).padStart(2, '0')}`;
+}
+
+function payableWeekAnchor(weekValue, fallback) {
+  const match = String(weekValue || '').match(/^(\d{4})-W(\d{2})$/);
+  if (!match) return fallback;
+  const year = Number(match[1]);
+  const week = Number(match[2]);
+  const januaryFourth = new Date(year, 0, 4);
+  const firstMonday = new Date(januaryFourth);
+  firstMonday.setDate(januaryFourth.getDate() + (januaryFourth.getDay() === 0 ? -6 : 1 - januaryFourth.getDay()));
+  firstMonday.setDate(firstMonday.getDate() + (week - 1) * 7);
+  return localIsoDate(firstMonday);
+}
+
 function normalizePayableDate(value) {
   if (!value) return '';
   const raw = String(value).trim();
@@ -799,6 +829,16 @@ function payableCalendarDays(monthValue) {
   });
 }
 
+function payableWeekDays(anchorValue) {
+  const bounds = payableWeekBounds(anchorValue);
+  const start = new Date(`${bounds.start}T00:00:00`);
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(start);
+    date.setDate(start.getDate() + index);
+    return { date, iso: localIsoDate(date), inMonth: true };
+  });
+}
+
 function shiftPayableMonth(monthValue, amount) {
   const [year, month] = monthValue.split('-').map(Number);
   const shifted = new Date(year, month - 1 + amount, 1);
@@ -806,7 +846,10 @@ function shiftPayableMonth(monthValue, amount) {
 }
 
 function PayablesPage() {
+  const todayDate = localIsoDate(new Date());
   const currentMonth = localIsoDate(new Date()).slice(0, 7);
+  const [periodMode, setPeriodMode] = useState('week');
+  const [weekAnchor, setWeekAnchor] = useState(todayDate);
   const [month, setMonth] = useState(currentMonth);
   const [typeFilter, setTypeFilter] = useState('all');
   const [viewMode, setViewMode] = useState('list');
@@ -815,7 +858,7 @@ function PayablesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [source, setSource] = useState({ cards: [], loans: [], loanDues: [], cheques: [], deliveryFees: [] });
-  const bounds = payableMonthBounds(month);
+  const bounds = periodMode === 'week' ? payableWeekBounds(weekAnchor) : payableMonthBounds(month);
 
   useEffect(() => {
     let current = true;
@@ -840,9 +883,9 @@ function PayablesPage() {
     }).catch(requestError => current && setError(requestError.message || 'Payables could not be loaded.'))
       .finally(() => current && setLoading(false));
     return () => { current = false; };
-  }, [month, refreshVersion]);
+  }, [periodMode, weekAnchor, month, refreshVersion]);
 
-  const withinMonth = value => {
+  const withinPeriod = value => {
     const date = normalizePayableDate(value);
     return date && date >= bounds.start && date <= bounds.end;
   };
@@ -852,7 +895,7 @@ function PayablesPage() {
     { key: 'cheque', keyword: 'CHEQUE', searchKeywords: ['cheque', 'check'], label: 'Cheques', Icon: Banknote, href: pagePath('cheques', null, { view: 'due' }) },
     { key: 'delivery-fee', keyword: 'DELIVERY', searchKeywords: ['delivery', 'lalamove', 'rider'], label: 'Delivery fees', Icon: Truck, href: pagePath('delivery-payables') },
   ];
-  const cardRows = source.cards.filter(item => withinMonth(item.due_date)).map(item => ({
+  const cardRows = source.cards.filter(item => withinPeriod(item.due_date)).map(item => ({
     key: `card-${item.id}`,
     type: 'credit-card',
     title: item.financial_account?.name || 'Credit card statement',
@@ -875,8 +918,8 @@ function PayablesPage() {
     currency: item.currency || 'PHP',
     status: item.status || (item.is_overdue ? 'overdue' : 'unpaid'),
     href: pagePath('loans', item.loan_id),
-  })).filter(item => item.dueDate && withinMonth(item.dueDate));
-  const chequeRows = source.cheques.filter(item => withinMonth(item.due_date)).map(item => ({
+  })).filter(item => item.dueDate && withinPeriod(item.dueDate));
+  const chequeRows = source.cheques.filter(item => withinPeriod(item.due_date)).map(item => ({
     key: `cheque-${item.id}`,
     type: 'cheque',
     title: item.cheque_number || `Cheque ${item.id}`,
@@ -906,7 +949,7 @@ function PayablesPage() {
       status: item.status,
       href: pagePath('delivery-payables'),
     };
-  }).filter(item => item.dueDate && withinMonth(item.dueDate));
+  }).filter(item => item.dueDate && withinPeriod(item.dueDate));
   const monthlyRows = [...cardRows, ...loanRows, ...chequeRows, ...deliveryFeeRows].sort((left, right) => String(left.dueDate).localeCompare(String(right.dueDate)) || left.title.localeCompare(right.title));
   const overallByType = {
     'credit-card': source.cards.reduce((total, item) => total + Number(item.balance_due || 0), 0),
@@ -924,9 +967,22 @@ function PayablesPage() {
     return (typeFilter === 'all' || item.type === typeFilter)
       && (!normalizedSearch || searchable.some(value => String(value || '').toLowerCase().includes(normalizedSearch)));
   });
-  const selectedMonthLabel = new Intl.DateTimeFormat('en-PH', { month: 'long', year: 'numeric' }).format(new Date(`${bounds.start}T00:00:00`));
-  const todayDate = localIsoDate(new Date());
-  const calendarDays = payableCalendarDays(month);
+  const selectedPeriodLabel = periodMode === 'week'
+    ? `${new Date(`${bounds.start}T00:00:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })} – ${new Date(`${bounds.end}T00:00:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}`
+    : new Intl.DateTimeFormat('en-PH', { month: 'long', year: 'numeric' }).format(new Date(`${bounds.start}T00:00:00`));
+  const periodNoun = periodMode === 'week' ? 'week' : 'month';
+  const calendarDays = periodMode === 'week' ? payableWeekDays(weekAnchor) : payableCalendarDays(month);
+  const calendarWeekdays = periodMode === 'week'
+    ? calendarDays.map(day => day.date.toLocaleDateString('en-PH', { weekday: 'long' }))
+    : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const movePeriod = amount => {
+    if (periodMode === 'week') {
+      const date = new Date(`${weekAnchor}T00:00:00`);
+      date.setDate(date.getDate() + amount * 7);
+      setWeekAnchor(localIsoDate(date));
+    } else setMonth(value => shiftPayableMonth(value, amount));
+  };
+  const goToCurrentPeriod = () => { setWeekAnchor(todayDate); setMonth(currentMonth); };
   const calendarRows = visibleRows.reduce((days, item) => {
     if (!days[item.dueDate]) days[item.dueDate] = [];
     days[item.dueDate].push(item);
@@ -934,16 +990,16 @@ function PayablesPage() {
   }, {});
 
   return <main className="content inner-page payables-page">
-    <div className="title-row"><div><p className="eyebrow">MONEY</p><h1>Payables</h1><p>Monitor unpaid credit-card statements, borrowed-loan installments, outstanding cheques, and delivery fees collected from customers.</p></div><div className="payables-title-actions"><label>Payable month<input type="month" value={month} onChange={event => setMonth(event.target.value || currentMonth)}/></label><button type="button" className="secondary-button" onClick={() => setRefreshVersion(value => value + 1)} disabled={loading}><RefreshCw className={loading ? 'spin' : ''} size={16}/>Refresh</button></div></div>
-    <section className="payables-overview"><article className="overall"><span>Overall unpaid payables</span><strong>{peso.format(overallTotal)}</strong><small>All unpaid balances, regardless of due date</small></article><article className="monthly"><span>Payable within {selectedMonthLabel}</span><strong>{peso.format(monthlyTotal)}</strong><small>{monthlyRows.length} due item{monthlyRows.length === 1 ? '' : 's'} within this month only</small></article></section>
-    <section className="payable-type-grid">{definitions.map(definition => { const TypeIcon = definition.Icon; const count = monthlyRows.filter(item => item.type === definition.key).length; return <button type="button" className={`payable-type-card ${typeFilter === definition.key ? 'active' : ''}`} key={definition.key} onClick={() => setTypeFilter(current => current === definition.key ? 'all' : definition.key)}><span><TypeIcon size={18}/></span><div><small>{definition.label}</small><strong>{peso.format(monthByType[definition.key] || 0)}</strong><em>{count} due this month · {peso.format(overallByType[definition.key] || 0)} overall</em></div></button>; })}</section>
+    <div className="title-row"><div><p className="eyebrow">MONEY</p><h1>Payables</h1><p>Monitor unpaid credit-card statements, borrowed-loan installments, outstanding cheques, and delivery fees collected from customers.</p></div><div className="payables-title-actions"><div className="segmented"><button type="button" className={periodMode === 'week' ? 'active' : ''} onClick={() => setPeriodMode('week')}>Week</button><button type="button" className={periodMode === 'month' ? 'active' : ''} onClick={() => setPeriodMode('month')}>Month</button></div><label>Payable {periodNoun}{periodMode === 'week' ? <input type="week" value={payableWeekValue(weekAnchor)} onChange={event => setWeekAnchor(payableWeekAnchor(event.target.value, todayDate))}/> : <input type="month" value={month} onChange={event => setMonth(event.target.value || currentMonth)}/>}</label><button type="button" className="secondary-button" onClick={() => setRefreshVersion(value => value + 1)} disabled={loading}><RefreshCw className={loading ? 'spin' : ''} size={16}/>Refresh</button></div></div>
+    <section className="payables-overview"><article className="overall"><span>Overall unpaid payables</span><strong>{peso.format(overallTotal)}</strong><small>All unpaid balances, regardless of due date</small></article><article className="monthly"><span>Payable within {selectedPeriodLabel}</span><strong>{peso.format(monthlyTotal)}</strong><small>{monthlyRows.length} due item{monthlyRows.length === 1 ? '' : 's'} within this {periodNoun} only</small></article></section>
+    <section className="payable-type-grid">{definitions.map(definition => { const TypeIcon = definition.Icon; const count = monthlyRows.filter(item => item.type === definition.key).length; return <button type="button" className={`payable-type-card ${typeFilter === definition.key ? 'active' : ''}`} key={definition.key} onClick={() => setTypeFilter(current => current === definition.key ? 'all' : definition.key)}><span><TypeIcon size={18}/></span><div><small>{definition.label}</small><strong>{peso.format(monthByType[definition.key] || 0)}</strong><em>{count} due this {periodNoun} · {peso.format(overallByType[definition.key] || 0)} overall</em></div></button>; })}</section>
     <section className="panel payables-panel">
-      <div className="payables-toolbar payables-calendar-toolbar"><div className="payables-calendar-heading"><div className="payables-month-navigation"><button type="button" aria-label="Previous month" onClick={() => setMonth(value => shiftPayableMonth(value, -1))}><ChevronLeft size={17}/></button><button type="button" className="today-button" onClick={() => setMonth(currentMonth)}>Today</button><button type="button" aria-label="Next month" onClick={() => setMonth(value => shiftPayableMonth(value, 1))}><ChevronRight size={17}/></button></div><div><h2>{selectedMonthLabel}</h2><p>{visibleRows.length} visible due item{visibleRows.length === 1 ? '' : 's'} · {money(visibleRows.reduce((total, item) => total + item.amount, 0), 'PHP')}</p></div></div><div className="payables-view-actions"><div className="payables-view-switch segmented"><button type="button" className={viewMode === 'calendar' ? 'active' : ''} onClick={() => setViewMode('calendar')}><CalendarDays size={14}/>Calendar</button><button type="button" className={viewMode === 'list' ? 'active' : ''} onClick={() => setViewMode('list')}><ReceiptText size={14}/>List</button></div><label className="small-search payables-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search account or reference"/></label></div></div>
+      <div className="payables-toolbar payables-calendar-toolbar"><div className="payables-calendar-heading"><div className="payables-month-navigation"><button type="button" aria-label={`Previous ${periodNoun}`} onClick={() => movePeriod(-1)}><ChevronLeft size={17}/></button><button type="button" className="today-button" onClick={goToCurrentPeriod}>Today</button><button type="button" aria-label={`Next ${periodNoun}`} onClick={() => movePeriod(1)}><ChevronRight size={17}/></button></div><div><h2>{selectedPeriodLabel}</h2><p>{visibleRows.length} visible due item{visibleRows.length === 1 ? '' : 's'} · {money(visibleRows.reduce((total, item) => total + item.amount, 0), 'PHP')}</p></div></div><div className="payables-view-actions"><div className="payables-view-switch segmented"><button type="button" className={viewMode === 'calendar' ? 'active' : ''} onClick={() => setViewMode('calendar')}><CalendarDays size={14}/>Calendar</button><button type="button" className={viewMode === 'list' ? 'active' : ''} onClick={() => setViewMode('list')}><ReceiptText size={14}/>List</button></div><label className="small-search payables-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search account or reference"/></label></div></div>
       <div className="payables-filter-bar"><div className="segmented">{[{ key: 'all', label: 'All' }, ...definitions].map(option => <button type="button" key={option.key} className={typeFilter === option.key ? 'active' : ''} onClick={() => setTypeFilter(option.key)}>{option.label}</button>)}</div><div className="payable-calendar-legend">{definitions.map(definition => <span className={definition.key} key={definition.key}><i/>{definition.label}</span>)}</div></div>
       {loading && <div className="account-state"><RefreshCw className="spin" size={22}/><h2>Loading payables…</h2><p>Combining credit-card, loan, cheque, and delivery-fee dues.</p></div>}
       {!loading && error && <div className="account-state error-state"><CircleHelp size={22}/><h2>Payables could not be loaded</h2><p>{error}</p></div>}
-      {!loading && !error && visibleRows.length === 0 && <div className="account-state"><CheckCircle2 size={23}/><h2>No payables found</h2><p>No unpaid items match {selectedMonthLabel} and the selected filters.</p></div>}
-      {!loading && !error && visibleRows.length > 0 && viewMode === 'calendar' && <div className="payable-calendar"><div className="payable-calendar-weekdays">{['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(day => <span key={day}>{day}</span>)}</div><div className="payable-calendar-grid">{calendarDays.map(day => { const dayRows = calendarRows[day.iso] || []; const dayTotal = dayRows.reduce((total, item) => total + item.amount, 0); return <div className={`payable-calendar-day ${day.inMonth ? '' : 'outside'} ${day.iso === todayDate ? 'today' : ''}`} key={day.iso}><div className="payable-calendar-date"><span>{day.date.getDate()}</span>{dayRows.length > 0 && <small>{money(dayTotal, 'PHP')}</small>}</div><div className="payable-calendar-events">{dayRows.slice(0, 3).map(item => { const definition = definitions.find(option => option.key === item.type); const calendarTitle = `${definition?.keyword || 'DUE'} · ${item.title}`; return <AppLink href={item.href} className={`payable-calendar-event ${item.type} ${item.dueDate < todayDate ? 'overdue' : ''}`} title={`${calendarTitle} · ${money(item.amount, item.currency)}`} key={item.key}><i/><span>{calendarTitle}</span><strong>{money(item.amount, item.currency)}</strong></AppLink>; })}{dayRows.length > 3 && <button type="button" className="payable-calendar-more" onClick={() => setViewMode('list')}>+{dayRows.length - 3} more</button>}</div></div>; })}</div></div>}
+      {!loading && !error && visibleRows.length === 0 && <div className="account-state"><CheckCircle2 size={23}/><h2>No payables found</h2><p>No unpaid items match {selectedPeriodLabel} and the selected filters.</p></div>}
+      {!loading && !error && visibleRows.length > 0 && viewMode === 'calendar' && <div className={`payable-calendar ${periodMode === 'week' ? 'weekly' : ''}`}><div className="payable-calendar-weekdays">{calendarWeekdays.map(day => <span key={day}>{day}</span>)}</div><div className="payable-calendar-grid">{calendarDays.map(day => { const dayRows = calendarRows[day.iso] || []; const dayTotal = dayRows.reduce((total, item) => total + item.amount, 0); return <div className={`payable-calendar-day ${day.inMonth ? '' : 'outside'} ${day.iso === todayDate ? 'today' : ''}`} key={day.iso}><div className="payable-calendar-date"><span>{day.date.getDate()}</span>{dayRows.length > 0 && <small>{money(dayTotal, 'PHP')}</small>}</div><div className="payable-calendar-events">{dayRows.slice(0, 3).map(item => { const definition = definitions.find(option => option.key === item.type); const calendarTitle = `${definition?.keyword || 'DUE'} · ${item.title}`; return <AppLink href={item.href} className={`payable-calendar-event ${item.type} ${item.dueDate < todayDate ? 'overdue' : ''}`} title={`${calendarTitle} · ${money(item.amount, item.currency)}`} key={item.key}><i/><span>{calendarTitle}</span><strong>{money(item.amount, item.currency)}</strong></AppLink>; })}{dayRows.length > 3 && <button type="button" className="payable-calendar-more" onClick={() => setViewMode('list')}>+{dayRows.length - 3} more</button>}</div></div>; })}</div></div>}
       {!loading && !error && visibleRows.length > 0 && viewMode === 'list' && <div className="payables-table"><div className="payables-row head"><span>Payable</span><span>Type</span><span>Due date</span><span>Status</span><span>Amount due</span><span/></div>{visibleRows.map(item => { const definition = definitions.find(option => option.key === item.type); const TypeIcon = definition.Icon; const dueDate = new Date(`${item.dueDate}T00:00:00`); const overdue = item.dueDate < todayDate; return <AppLink href={item.href} className={`payables-row ${overdue ? 'overdue' : ''}`} key={item.key}><span><strong>{item.title}</strong><small>{item.detail}</small><em>{item.reference}</em></span><span className="payables-kind"><i><TypeIcon size={15}/></i><strong>{definition.label}</strong></span><span className="payables-date"><strong>{dueDate.toLocaleDateString('en-PH', { day: '2-digit', month: 'short', year: 'numeric' })}</strong><small>{overdue ? 'Past due' : 'Scheduled'}</small></span><span><b className={`payable-status ${overdue ? 'overdue' : item.status}`}>{overdue ? 'Overdue' : humanize(item.status)}</b></span><span className="payables-amount"><strong>{money(item.amount, item.currency)}</strong><small>Unpaid</small></span><span><ChevronRight size={17}/></span></AppLink>; })}</div>}
     </section>
   </main>;
@@ -3162,6 +3218,9 @@ function CreditCardTransactionEditDialog({ card, onClose, onUpdated }) {
 
 function CreditCardsPage({ view = 'list' }) {
   const today = useMemo(() => new Date().toLocaleDateString('en-CA'), []);
+  const [duePeriodMode, setDuePeriodMode] = useState('week');
+  const [dueWeekAnchor, setDueWeekAnchor] = useState(today);
+  const [dueMonth, setDueMonth] = useState(today.slice(0, 7));
   const [cards, setCards] = useState([]);
   const [institutions, setInstitutions] = useState([]);
   const [institutionId, setInstitutionId] = useState('');
@@ -3240,8 +3299,16 @@ function CreditCardsPage({ view = 'list' }) {
     return () => { current = false; };
   }, [settleTarget?.id]);
   const upcomingOnly = view === 'upcoming';
+  const creditDueBounds = duePeriodMode === 'week' ? payableWeekBounds(dueWeekAnchor) : payableMonthBounds(dueMonth);
+  const creditPeriodLabel = duePeriodMode === 'week'
+    ? `${calendarDate(creditDueBounds.start)} – ${calendarDate(creditDueBounds.end)}`
+    : new Date(`${creditDueBounds.start}T00:00:00`).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' });
   const visibleCards = upcomingOnly
-    ? cards.filter(card => Number(card.amount_due || 0) > 0 || Number(card.nearest_payable_amount ?? card.next_due_amount ?? 0) > 0)
+    ? cards.filter(card => {
+      const dueDate = normalizePayableDate(card.nearest_payable_due_date ?? card.nearest_due_date);
+      const hasAmount = Number(card.amount_due || 0) > 0 || Number(card.nearest_payable_amount ?? card.next_due_amount ?? 0) > 0;
+      return hasAmount && dueDate >= creditDueBounds.start && dueDate <= creditDueBounds.end;
+    })
     : cards;
   const selectedInstitution = institutions.find(institution => String(institution.id) === String(institutionId));
   const currencies = [...new Set(visibleCards.map(card => card.currency || 'PHP'))];
@@ -3310,7 +3377,7 @@ function CreditCardsPage({ view = 'list' }) {
   };
 
   return <main className="content inner-page credit-cards-page">
-    <div className="title-row credit-title-row"><div><p className="eyebrow">MONEY</p><h1>{upcomingOnly ? 'Credit card upcoming dues' : 'Credit card accounts'}</h1><p>{upcomingOnly ? 'Review cards with unpaid balances and upcoming payment deadlines.' : 'Track balances, available credit, and upcoming payment deadlines.'}</p></div><div className="credit-title-actions"><button className="secondary-button card-deposit-button" onClick={() => openDeposit('')} disabled={loading || cards.length === 0}><Banknote size={17}/>Deposit balance</button></div></div>
+    <div className="title-row credit-title-row"><div><p className="eyebrow">MONEY</p><h1>{upcomingOnly ? 'Credit card upcoming dues' : 'Credit card accounts'}</h1><p>{upcomingOnly ? 'Review cards with unpaid balances and upcoming payment deadlines.' : 'Track balances, available credit, and upcoming payment deadlines.'}</p></div><div className="credit-title-actions">{upcomingOnly && <><div className="segmented"><button type="button" className={duePeriodMode === 'week' ? 'active' : ''} onClick={() => setDuePeriodMode('week')}>Week</button><button type="button" className={duePeriodMode === 'month' ? 'active' : ''} onClick={() => setDuePeriodMode('month')}>Month</button></div><label className="credit-as-of"><span>Payable {duePeriodMode}</span>{duePeriodMode === 'week' ? <input type="week" value={payableWeekValue(dueWeekAnchor)} onChange={event => setDueWeekAnchor(payableWeekAnchor(event.target.value, today))}/> : <input type="month" value={dueMonth} onChange={event => setDueMonth(event.target.value || today.slice(0, 7))}/>}</label></>}<button className="secondary-button card-deposit-button" onClick={() => openDeposit('')} disabled={loading || cards.length === 0}><Banknote size={17}/>Deposit balance</button></div></div>
 
     {depositNotice && <div className="account-save-message success"><Check size={18}/><span><strong>Card balance deposited</strong>{depositNotice}</span><button type="button" onClick={() => setDepositNotice('')}>Dismiss</button></div>}
 
@@ -3324,13 +3391,13 @@ function CreditCardsPage({ view = 'list' }) {
 
     <section className="panel credit-list-panel">
       <div className="credit-list-toolbar">
-        <div><strong>{upcomingOnly ? 'Cards with upcoming dues' : 'All credit card accounts'}</strong><small>{visibleCards.length} card{visibleCards.length === 1 ? '' : 's'} as of {calendarDate(asOf)}</small></div>
+        <div><strong>{upcomingOnly ? 'Cards with upcoming dues' : 'All credit card accounts'}</strong><small>{visibleCards.length} card{visibleCards.length === 1 ? '' : 's'} {upcomingOnly ? `within ${creditPeriodLabel}` : `as of ${calendarDate(asOf)}`}</small></div>
         <div className="credit-list-filters">
           <select value={institutionId} onChange={event => setInstitutionId(event.target.value)} aria-label="Financial institution">
             <option value="">All institutions</option>
             {institutions.map(institution => <option key={institution.id} value={institution.id}>{institution.displayName}</option>)}
           </select>
-          <label className="credit-as-of"><span>As of</span><input type="date" value={asOf} onChange={event => setAsOf(event.target.value)}/></label>
+          {!upcomingOnly && <label className="credit-as-of"><span>As of</span><input type="date" value={asOf} onChange={event => setAsOf(event.target.value)}/></label>}
           <button className="icon-button" onClick={() => setRefreshVersion(version => version + 1)} disabled={loading} aria-label="Refresh credit cards"><RefreshCw className={loading ? 'spin' : ''} size={17}/></button>
           {upcomingOnly && <DueViewToggle value={dueView} onChange={setDueView}/>}
         </div>
@@ -3394,7 +3461,7 @@ function CreditCardsPage({ view = 'list' }) {
           </AppLink>;
         })}
       </div>}
-      {!loading && !error && upcomingOnly && dueView === 'calendar' && <DueCalendar items={creditDueItems} emptyCopy="No credit-card dues are scheduled in this month."/>}
+      {!loading && !error && upcomingOnly && dueView === 'calendar' && <DueCalendar items={creditDueItems} periodMode={duePeriodMode} anchorDate={duePeriodMode === 'week' ? dueWeekAnchor : `${dueMonth}-01`} emptyCopy={`No credit-card dues are scheduled in this ${duePeriodMode}.`}/>} 
     </section>
     {depositOpen && <CreditCardDepositDialog
       cards={cards}
@@ -4824,15 +4891,21 @@ function LoanListPage({ onSelectLoan, createInitially = false, onExitCreate }) {
 
 function LoanUpcomingDuesPage({ onSelectLoan, onAddLoan }) {
   const today = loanToday();
-  const initialHorizon = new Date(`${today}T00:00:00`);
-  initialHorizon.setDate(initialHorizon.getDate() + 30);
-  const [filters, setFilters] = useState({ day_from: today, day_to: localIsoDate(initialHorizon), as_of_date: today, include_overdue: true, direction: '', financial_account_id: '' });
+  const initialWeek = payableWeekBounds(today);
+  const [duePeriodMode, setDuePeriodMode] = useState('week');
+  const [dueWeekAnchor, setDueWeekAnchor] = useState(today);
+  const [dueMonth, setDueMonth] = useState(today.slice(0, 7));
+  const [filters, setFilters] = useState({ day_from: initialWeek.start, day_to: initialWeek.end, as_of_date: today, include_overdue: true, direction: '', financial_account_id: '' });
   const [result, setResult] = useState({ data: [], total_installments: 0, total_amount_due: 0, overdue_count: 0, overdue_amount: 0, due_within_7_days_count: 0, due_within_7_days_amount: 0 });
   const [accountChoices, setAccountChoices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [dueView, setDueView] = useState('list');
+  useEffect(() => {
+    const bounds = duePeriodMode === 'week' ? payableWeekBounds(dueWeekAnchor) : payableMonthBounds(dueMonth);
+    setFilters(current => ({ ...current, day_from: bounds.start, day_to: bounds.end }));
+  }, [duePeriodMode, dueWeekAnchor, dueMonth]);
   useEffect(() => {
     let current = true;
     accountingApi.financialAccounts('?active=1').then(response => {
@@ -4933,7 +5006,7 @@ function LoanUpcomingDuesPage({ onSelectLoan, onAddLoan }) {
     });
   };
   return <main className="content inner-page loans-page loan-dues-page">
-    <div className="title-row"><div><p className="eyebrow">LOANS</p><h1>Upcoming dues</h1><p>Review overdue installments and payments coming due across every active loan.</p></div><AppLink href={pagePath('loans', null, { view: 'new' })} className="primary-button"><Plus size={17}/>Add loan</AppLink></div>
+    <div className="title-row"><div><p className="eyebrow">LOANS</p><h1>Upcoming dues</h1><p>Review overdue installments and payments coming due across every active loan.</p></div><div className="payables-title-actions"><div className="segmented"><button type="button" className={duePeriodMode === 'week' ? 'active' : ''} onClick={() => setDuePeriodMode('week')}>Week</button><button type="button" className={duePeriodMode === 'month' ? 'active' : ''} onClick={() => setDuePeriodMode('month')}>Month</button></div><label>Payable {duePeriodMode}{duePeriodMode === 'week' ? <input type="week" value={payableWeekValue(dueWeekAnchor)} onChange={event => setDueWeekAnchor(payableWeekAnchor(event.target.value, today))}/> : <input type="month" value={dueMonth} onChange={event => setDueMonth(event.target.value || today.slice(0, 7))}/>}</label><AppLink href={pagePath('loans', null, { view: 'new' })} className="primary-button"><Plus size={17}/>Add loan</AppLink></div></div>
     <section className="loan-overview loan-due-overview">
       <article className="loan-overview-feature"><span><CalendarDays size={18}/>{calendarDate(result.day_from || filters.day_from)} – {calendarDate(result.day_to || filters.day_to)}</span><strong>{money(result.total_amount_due, currency)}</strong><small>{result.total_installments || 0} unpaid installment{Number(result.total_installments) === 1 ? '' : 's'}</small></article>
       <article className="loan-due-overdue-card"><span>Overdue</span><strong className={Number(result.overdue_count) ? 'red' : ''}>{money(result.overdue_amount, currency)}</strong><small>{result.overdue_count || 0} overdue installment{Number(result.overdue_count) === 1 ? '' : 's'}</small></article>
@@ -4941,7 +5014,7 @@ function LoanUpcomingDuesPage({ onSelectLoan, onAddLoan }) {
       <article><span>Payments recorded</span><strong>{money(recordedPayments, currency)}</strong><small>{paymentEntryCount} payment entr{paymentEntryCount === 1 ? 'y' : 'ies'}{totalOverpayments > 0 ? ` · ${money(totalOverpayments, currency)} overpaid` : ''}</small></article>
     </section>
     <section className="panel loan-due-panel">
-      <div className="loan-due-filters"><label>From<input name="day_from" type="date" value={filters.day_from} onChange={updateFilter}/></label><label>Through<input name="day_to" type="date" min={filters.day_from} value={filters.day_to} onChange={updateFilter}/></label><label>As of<input name="as_of_date" type="date" value={filters.as_of_date} onChange={updateFilter}/></label><label>Direction<select name="direction" value={filters.direction} onChange={updateFilter}><option value="">All directions</option><option value="lent">Incoming</option><option value="borrowed">Outgoing</option></select></label><label>Financial account<select name="financial_account_id" value={filters.financial_account_id} onChange={updateFilter}><option value="">All accounts</option>{accountChoices.map(account => <option key={account.id} value={account.id}>{financialAccountOptionLabel(account)}</option>)}</select></label><label className="loan-overdue-toggle"><input name="include_overdue" type="checkbox" checked={filters.include_overdue} onChange={event => setFilters(current => ({ ...current, include_overdue: event.target.checked }))}/><span>Include older overdue</span></label><button className="icon-button" onClick={() => setRefreshVersion(value => value + 1)} aria-label="Refresh upcoming dues"><RefreshCw className={loading ? 'spin' : ''} size={17}/></button><DueViewToggle value={dueView} onChange={setDueView}/></div>
+      <div className="loan-due-filters"><label>As of<input name="as_of_date" type="date" value={filters.as_of_date} onChange={updateFilter}/></label><label>Direction<select name="direction" value={filters.direction} onChange={updateFilter}><option value="">All directions</option><option value="lent">Incoming</option><option value="borrowed">Outgoing</option></select></label><label>Financial account<select name="financial_account_id" value={filters.financial_account_id} onChange={updateFilter}><option value="">All accounts</option>{accountChoices.map(account => <option key={account.id} value={account.id}>{financialAccountOptionLabel(account)}</option>)}</select></label><label className="loan-overdue-toggle"><input name="include_overdue" type="checkbox" checked={filters.include_overdue} onChange={event => setFilters(current => ({ ...current, include_overdue: event.target.checked }))}/><span>Include older overdue</span></label><button className="icon-button" onClick={() => setRefreshVersion(value => value + 1)} aria-label="Refresh upcoming dues"><RefreshCw className={loading ? 'spin' : ''} size={17}/></button><DueViewToggle value={dueView} onChange={setDueView}/></div>
       {loading && <div className="transaction-state"><RefreshCw className="spin" size={21}/><strong>Loading upcoming dues…</strong></div>}
       {!loading && error && <div className="transaction-state error-state"><CircleHelp size={21}/><strong>Unable to load upcoming dues</strong><span>{error}</span></div>}
       {!loading && !error && dues.length === 0 && <div className="loan-empty"><span><CalendarDays size={23}/></span><h2>No loan payments due</h2><p>There are no unpaid installments from {calendarDate(filters.day_from)} through {calendarDate(filters.day_to)}.</p></div>}
@@ -4963,7 +5036,7 @@ function LoanUpcomingDuesPage({ onSelectLoan, onAddLoan }) {
           </AppLink>;
         })}
       </div>}
-      {!loading && !error && dueView === 'calendar' && <DueCalendar items={loanDueItems} emptyCopy="No loan installments are scheduled in this month."/>}
+      {!loading && !error && dueView === 'calendar' && <DueCalendar items={loanDueItems} periodMode={duePeriodMode} anchorDate={duePeriodMode === 'week' ? dueWeekAnchor : `${dueMonth}-01`} emptyCopy={`No loan installments are scheduled in this ${duePeriodMode}.`}/>} 
     </section>
   </main>;
 }
@@ -5165,7 +5238,6 @@ function App() {
   const [currentPath, setCurrentPath] = useState(window.location.pathname);
   const [active, setActive] = useState(() => pageFromPath(window.location.pathname));
   const [menuOpen, setMenuOpen] = useState(false);
-  const [modalOpen, setModalOpen] = useState(false);
   const [chequeDepositOpen, setChequeDepositOpen] = useState(false);
   const [chequeRefreshVersion, setChequeRefreshVersion] = useState(0);
   const navigate = (page, resourceId = null, options = {}) => {
@@ -5215,6 +5287,7 @@ function App() {
     if (active === 'dashboard') return <Dashboard onNavigate={navigate}/>;
     if (active === 'cash-balance') return <CashBalancePage onOpenAccount={id => navigate('accounts', id)}/>;
     if (active === 'payables') return <PayablesPage/>;
+    if (active === 'forecast') return <ForecastPage/>;
     if (active === 'delivery-payables') return <DeliveryPayablesPage key="delivery-payables-open" initialStatus="open"/>;
     if (active === 'delivery-payables-list') return <DeliveryPayablesPage key="delivery-payables-list" initialStatus="all"/>;
     if (active === 'collections') return <CollectionsPage/>;
@@ -5321,7 +5394,7 @@ function App() {
   };
   if (!sessionReady) return <main className="login-page auth-session-loading" aria-label="Restoring accounting session"><RefreshCw className="spin" size={24}/><span>Restoring your session…</span></main>;
   if (!session) return <LoginPage mode={authMode} onModeChange={changeAuthMode} onAuthenticated={completeAuthentication}/>;
-  return <div className="app-shell"><Sidebar active={active} currentPath={currentPath} setActive={navigate} open={menuOpen} close={()=>setMenuOpen(false)} user={session} onLogout={logout}/><div className="main-shell"><Header active={active} onMenu={()=>setMenuOpen(true)} onNew={()=>setModalOpen(true)} onChequeDeposit={()=>setChequeDepositOpen(true)} isCheckingAccounts={currentPath === '/cheques/checking-accounts'}/>{page}</div>{modalOpen && <NewTransactionModal close={()=>setModalOpen(false)}/>} {chequeDepositOpen && <ChequeDepositDialog onClose={()=>setChequeDepositOpen(false)} onDeposited={()=>{ setChequeDepositOpen(false); setChequeRefreshVersion(value => value + 1); }}/>}</div>;
+  return <div className="app-shell"><Sidebar active={active} currentPath={currentPath} setActive={navigate} open={menuOpen} close={()=>setMenuOpen(false)} user={session} onLogout={logout}/><div className="main-shell"><Header active={active} onMenu={()=>setMenuOpen(true)} onChequeDeposit={()=>setChequeDepositOpen(true)} isCheckingAccounts={currentPath === '/cheques/checking-accounts'}/>{page}</div>{chequeDepositOpen && <ChequeDepositDialog onClose={()=>setChequeDepositOpen(false)} onDeposited={()=>{ setChequeDepositOpen(false); setChequeRefreshVersion(value => value + 1); }}/>}</div>;
 }
 
 createRoot(document.getElementById('root')).render(<App />);

@@ -10,6 +10,35 @@ const today = () => {
   const date = new Date();
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 };
+const chequeWeekBounds = anchorValue => {
+  const anchor = new Date(`${anchorValue}T00:00:00`);
+  const start = new Date(anchor);
+  start.setDate(anchor.getDate() + (anchor.getDay() === 0 ? -6 : 1 - anchor.getDay()));
+  const end = new Date(start);
+  end.setDate(start.getDate() + 6);
+  return { start: todayFromDate(start), end: todayFromDate(end) };
+};
+const todayFromDate = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const chequeMonthBounds = monthValue => {
+  const [year, month] = monthValue.split('-').map(Number);
+  return { start: todayFromDate(new Date(year, month - 1, 1)), end: todayFromDate(new Date(year, month, 0)) };
+};
+const chequeWeekValue = anchorValue => {
+  const date = new Date(`${anchorValue}T00:00:00`);
+  date.setDate(date.getDate() + 3 - ((date.getDay() + 6) % 7));
+  const year = date.getFullYear();
+  const weekOne = new Date(year, 0, 4);
+  const week = 1 + Math.round(((date - weekOne) / 86400000 - 3 + ((weekOne.getDay() + 6) % 7)) / 7);
+  return `${year}-W${String(week).padStart(2, '0')}`;
+};
+const chequeWeekAnchor = (weekValue, fallback) => {
+  const match = String(weekValue || '').match(/^(\d{4})-W(\d{2})$/);
+  if (!match) return fallback;
+  const januaryFourth = new Date(Number(match[1]), 0, 4);
+  const firstMonday = new Date(januaryFourth);
+  firstMonday.setDate(januaryFourth.getDate() + (januaryFourth.getDay() === 0 ? -6 : 1 - januaryFourth.getDay()) + (Number(match[2]) - 1) * 7);
+  return todayFromDate(firstMonday);
+};
 const money = (amount, currency = 'PHP') => new Intl.NumberFormat('en-PH', { style: 'currency', currency: currency || 'PHP', maximumFractionDigits: 2 }).format(Number(amount || 0));
 const dateLabel = value => value ? new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${String(value).slice(0, 10)}T00:00:00`)) : '—';
 const recordsOf = payload => Array.isArray(payload) ? payload : payload?.data || [];
@@ -321,12 +350,23 @@ function BankChequeDues({ accountId }) {
 }
 
 function ChequeRegister({ dueOnly = false }) {
-  const [filters, setFilters] = useState({ status: dueOnly ? 'outstanding' : '', branch_id: '', due_from: '', due_to: '', search: '', per_page: 100 });
+  const currentDay = today();
+  const currentMonth = currentDay.slice(0, 7);
+  const initialWeek = chequeWeekBounds(currentDay);
+  const [duePeriodMode, setDuePeriodMode] = useState('week');
+  const [dueWeekAnchor, setDueWeekAnchor] = useState(currentDay);
+  const [dueMonth, setDueMonth] = useState(currentMonth);
+  const [filters, setFilters] = useState({ status: dueOnly ? 'outstanding' : '', branch_id: '', due_from: dueOnly ? initialWeek.start : '', due_to: dueOnly ? initialWeek.end : '', search: '', per_page: 100 });
   const [dueTab, setDueTab] = useState('all');
   const [rows, setRows] = useState([]); const [summary, setSummary] = useState(null); const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [refreshVersion, setRefreshVersion] = useState(0);
   const [depositOpen, setDepositOpen] = useState(false);
   const [dueView, setDueView] = useState('list');
+  useEffect(() => {
+    if (!dueOnly) return;
+    const bounds = duePeriodMode === 'week' ? chequeWeekBounds(dueWeekAnchor) : chequeMonthBounds(dueMonth);
+    setFilters(current => ({ ...current, due_from: bounds.start, due_to: bounds.end }));
+  }, [dueOnly, duePeriodMode, dueWeekAnchor, dueMonth]);
   useEffect(() => { accountingApi.branches('?per_page=100').then(payload => setBranches(recordsOf(payload))).catch(() => {}); }, []);
   useEffect(() => {
     let current = true; setLoading(true); setError('');
@@ -354,13 +394,13 @@ function ChequeRegister({ dueOnly = false }) {
     try { await accountingApi.deleteCheque(cheque.id); setRefreshVersion(value => value + 1); } catch (requestError) { window.alert(requestError.message || 'Cheque could not be deleted.'); }
   };
   return <main className="content inner-page cheques-page">
-    <div className="title-row"><div><p className="eyebrow">CHEQUES</p><h1>{dueOnly ? 'Cheque due' : 'Cheque register'}</h1><p>{dueOnly ? 'Monitor overdue, due-today, and upcoming outgoing cheques.' : 'Track every outgoing cheque from registration through clearing.'}</p></div>{dueOnly && <div className="cheque-title-actions"><button type="button" className="secondary-button cheque-deposit-balance-button" onClick={() => setDepositOpen(true)}><Banknote size={17}/>Deposit balance</button></div>}</div>
+    <div className="title-row"><div><p className="eyebrow">CHEQUES</p><h1>{dueOnly ? 'Cheque due' : 'Cheque register'}</h1><p>{dueOnly ? 'Monitor overdue, due-today, and upcoming outgoing cheques.' : 'Track every outgoing cheque from registration through clearing.'}</p></div>{dueOnly && <div className="cheque-title-actions"><div className="segmented"><button type="button" className={duePeriodMode === 'week' ? 'active' : ''} onClick={() => setDuePeriodMode('week')}>Week</button><button type="button" className={duePeriodMode === 'month' ? 'active' : ''} onClick={() => setDuePeriodMode('month')}>Month</button></div><label>Payable {duePeriodMode}{duePeriodMode === 'week' ? <input type="week" value={chequeWeekValue(dueWeekAnchor)} onChange={event => setDueWeekAnchor(chequeWeekAnchor(event.target.value, currentDay))}/> : <input type="month" value={dueMonth} onChange={event => setDueMonth(event.target.value || currentMonth)}/>}</label><button type="button" className="secondary-button cheque-deposit-balance-button" onClick={() => setDepositOpen(true)}><Banknote size={17}/>Deposit balance</button></div>}</div>
     <ChequeSummary summary={summary} loading={loading}/>
     <section className="panel cheque-register-panel">
       {dueOnly && <div className="cheque-due-tabs">{[['all', 'All outstanding'], ['overdue', 'Overdue'], ['due_today', 'Due today'], ['upcoming', 'Upcoming']].map(([value, label]) => <button key={value} className={dueTab === value ? 'active' : ''} onClick={() => setDueTab(value)}>{label}<span>{value === 'all' ? rows.length : rows.filter(item => item.monitoring_status === value).length}</span></button>)}</div>}
-      <div className="cheque-filters">{!dueOnly && <label>Status<select name="status" value={filters.status} onChange={update}><option value="">All statuses</option><option value="outstanding">Outstanding</option><option value="overdue">Overdue</option><option value="pending">Pending</option><option value="deposited">Deposited</option><option value="paid">Paid</option><option value="bounced">Bounced</option><option value="cancelled">Cancelled</option></select></label>}<label>Branch<select name="branch_id" value={filters.branch_id} onChange={update}><option value="">All branches</option>{branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label><label>Due from<input name="due_from" type="date" value={filters.due_from} onChange={update}/></label><label>Due to<input name="due_to" type="date" min={filters.due_from || undefined} value={filters.due_to} onChange={update}/></label><label className="cheque-search"><span>Search</span><div><Search size={15}/><input name="search" value={filters.search} onChange={update} placeholder="Cheque number"/></div></label><button className="icon-button" onClick={() => setRefreshVersion(value => value + 1)} aria-label="Refresh cheques"><RefreshCw className={loading ? 'spin' : ''} size={17}/></button>{dueOnly && <DueViewToggle value={dueView} onChange={setDueView}/>}</div>
+      <div className="cheque-filters">{!dueOnly && <label>Status<select name="status" value={filters.status} onChange={update}><option value="">All statuses</option><option value="outstanding">Outstanding</option><option value="overdue">Overdue</option><option value="pending">Pending</option><option value="deposited">Deposited</option><option value="paid">Paid</option><option value="bounced">Bounced</option><option value="cancelled">Cancelled</option></select></label>}<label>Branch<select name="branch_id" value={filters.branch_id} onChange={update}><option value="">All branches</option>{branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>{!dueOnly && <><label>Due from<input name="due_from" type="date" value={filters.due_from} onChange={update}/></label><label>Due to<input name="due_to" type="date" min={filters.due_from || undefined} value={filters.due_to} onChange={update}/></label></>}<label className="cheque-search"><span>Search</span><div><Search size={15}/><input name="search" value={filters.search} onChange={update} placeholder="Cheque number"/></div></label><button className="icon-button" onClick={() => setRefreshVersion(value => value + 1)} aria-label="Refresh cheques"><RefreshCw className={loading ? 'spin' : ''} size={17}/></button>{dueOnly && <DueViewToggle value={dueView} onChange={setDueView}/>}</div>
       {(!dueOnly || dueView === 'list') && <ChequeTable rows={visibleRows} loading={loading} error={error} onRefresh={() => setRefreshVersion(value => value + 1)} onSettled={() => setRefreshVersion(value => value + 1)} onDelete={remove} emptyCopy={dueOnly ? 'There are no outstanding cheques in this due-date view.' : undefined}/>} 
-      {dueOnly && !loading && !error && dueView === 'calendar' && <DueCalendar items={chequeDueItems} emptyCopy="No cheques are scheduled in this month."/>}
+      {dueOnly && !loading && !error && dueView === 'calendar' && <DueCalendar items={chequeDueItems} periodMode={duePeriodMode} anchorDate={duePeriodMode === 'week' ? dueWeekAnchor : `${dueMonth}-01`} emptyCopy={`No cheques are scheduled in this ${duePeriodMode}.`}/>} 
     </section>
     {depositOpen && <ChequeDepositDialog onClose={() => setDepositOpen(false)} onDeposited={() => { setDepositOpen(false); setRefreshVersion(value => value + 1); }}/>}
   </main>;

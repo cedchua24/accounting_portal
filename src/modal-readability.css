@@ -1,0 +1,302 @@
+/*
+ * App-wide modal readability layer.
+ *
+ * Feature styles intentionally remain responsible for their layout and colour.
+ * These final overrides give every dialog a consistent, legible type scale,
+ * larger controls, and more breathing room.
+ */
+
+.modal-backdrop,
+.cheque-settlement-backdrop {
+  padding: 28px;
+}
+
+.modal {
+  width: min(640px, 100%);
+  max-height: calc(100vh - 56px);
+  overflow-y: auto;
+  padding: 32px;
+  border-radius: 20px;
+}
+
+/* Form-heavy dialogs keep their wider layouts. */
+.card-deposit-dialog,
+.loan-modal,
+.expense-create-modal,
+.adjustment-audit-modal,
+.delivery-payment-modal {
+  width: min(900px, 100%);
+}
+
+.expense-transaction-create,
+.credit-transaction-edit-modal {
+  width: min(960px, 100%);
+}
+
+.credit-balance-settlement-modal,
+.loan-payment-modal,
+.expense-modal {
+  width: min(760px, 100%);
+}
+
+/* Short confirmations should be larger without looking like data-entry forms. */
+.confirmation-modal,
+.credit-payment-confirm,
+.adjustment-confirm-modal,
+.decision-modal,
+.ua-confirm-modal {
+  width: min(620px, 100%);
+  max-width: none;
+}
+
+.success-modal,
+.payment-success-modal,
+.transfer-processing-modal,
+.transfer-success-modal {
+  width: min(560px, 100%);
+  max-width: none;
+}
+
+.modal-head {
+  gap: 24px;
+  margin-bottom: 24px;
+}
+
+.modal-head h2,
+.success-modal h2,
+.payment-success-modal h2,
+.transfer-processing-modal h2 {
+  font-size: 26px !important;
+  line-height: 1.2;
+}
+
+.modal .eyebrow,
+.cheque-settlement-dialog .eyebrow {
+  font-size: 11px !important;
+  letter-spacing: 1.45px;
+}
+
+.modal-head p:not(.eyebrow),
+.modal-intro,
+.success-modal > p,
+.payment-success-modal > p:not(.eyebrow),
+.transfer-processing-modal > p,
+.transfer-success-modal > p {
+  font-size: 13px !important;
+  line-height: 1.6;
+}
+
+.modal .icon-button,
+.cheque-settlement-dialog .icon-button {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+}
+
+/* Raise the many feature-level 8–11px declarations to readable minimums. */
+.modal :where(label, input, select, textarea, button) {
+  font-size: 13px !important;
+}
+
+.modal :where(p, span) {
+  font-size: 12px !important;
+  line-height: 1.5;
+}
+
+.modal :where(strong) {
+  font-size: 13px !important;
+  line-height: 1.4;
+}
+
+.modal :where(small) {
+  font-size: 11px !important;
+  line-height: 1.45;
+}
+
+.modal :where(input, select) {
+  min-height: 50px;
+  padding-right: 14px;
+  padding-left: 14px;
+}
+
+.modal textarea {
+  min-height: 92px;
+  padding: 13px 14px;
+  line-height: 1.5;
+}
+
+.modal-actions {
+  gap: 14px;
+  margin-top: 28px;
+}
+
+.modal-actions :where(button, a),
+.modal > .wide {
+  min-width: 132px;
+  min-height: 46px;
+  font-size: 13px !important;
+}
+
+/* More room between fields and summary blocks across feature modals. */
+.card-deposit-fields,
+.expense-create-grid,
+.loan-form-grid,
+.credit-edit-fields,
+.delivery-payment-grid,
+.settlement-expense-fields {
+  gap: 18px;
+}
+
+.credit-edit-transaction-select,
+.credit-edit-locked-summary,
+.credit-edit-source-context,
+.credit-edit-fields {
+  margin-right: 30px;
+  margin-left: 30px;
+}
+
+.credit-edit-transaction-select {
+  gap: 9px;
+  margin-top: 26px;
+  margin-bottom: 16px;
+}
+
+.credit-edit-locked-summary > span,
+.credit-edit-source-context,
+.payment-confirm-summary > div,
+.audit-detail-grid > span,
+.expense-detail-grid > div {
+  padding: 15px 16px;
+}
+
+/* Cheque dialogs use a separate component family, so mirror the same scale. */
+.cheque-settlement-dialog {
+  width: min(980px, 100%);
+  max-height: calc(100vh - 56px);
+  border-radius: 20px;
+}
+
+.cheque-deposit-dialog {
+  width: min(900px, 100%);
+}
+
+.cheque-due-date-dialog,
+.cheque-void-dialog {
+  width: min(700px, 100%);
+}
+
+.cheque-settlement-head {
+  padding: 32px 34px;
+}
+
+.cheque-settlement-head h2 {
+  font-size: 26px;
+  line-height: 1.2;
+}
+
+.cheque-settlement-head > div > p:last-child {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.cheque-settlement-dialog :where(label, input, select, textarea, button) {
+  font-size: 13px !important;
+}
+
+.cheque-settlement-dialog :where(p, span) {
+  font-size: 12px !important;
+  line-height: 1.5;
+}
+
+.cheque-settlement-dialog :where(strong) {
+  font-size: 13px !important;
+  line-height: 1.4;
+}
+
+.cheque-settlement-dialog :where(small) {
+  font-size: 11px !important;
+  line-height: 1.45;
+}
+
+.cheque-settlement-dialog :where(input, select) {
+  min-height: 50px;
+}
+
+.cheque-settlement-dialog textarea {
+  min-height: 92px;
+  padding: 13px 14px;
+}
+
+.cheque-settlement-grid,
+.cheque-void-main,
+.cheque-due-date-main {
+  padding: 28px 34px;
+}
+
+.cheque-settlement-actions {
+  gap: 14px;
+  padding: 22px 34px;
+}
+
+.cheque-settlement-actions button {
+  min-width: 150px;
+  min-height: 46px;
+}
+
+@media (max-width: 700px) {
+  .modal-backdrop,
+  .cheque-settlement-backdrop {
+    align-items: end;
+    padding: 10px;
+  }
+
+  .modal,
+  .cheque-settlement-dialog {
+    width: 100%;
+    max-height: calc(100vh - 20px);
+    padding: 22px 18px;
+    border-radius: 17px;
+  }
+
+  .cheque-settlement-dialog {
+    padding: 0;
+  }
+
+  .modal-head {
+    margin-bottom: 20px;
+  }
+
+  .modal-head h2,
+  .success-modal h2,
+  .payment-success-modal h2,
+  .transfer-processing-modal h2,
+  .cheque-settlement-head h2 {
+    font-size: 22px !important;
+  }
+
+  .modal-actions {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+
+  .modal-actions :where(button, a) {
+    width: 100%;
+  }
+
+  .cheque-settlement-head,
+  .cheque-settlement-grid,
+  .cheque-void-main,
+  .cheque-due-date-main,
+  .cheque-settlement-actions {
+    padding-right: 20px;
+    padding-left: 20px;
+  }
+
+  .credit-edit-transaction-select,
+  .credit-edit-locked-summary,
+  .credit-edit-source-context,
+  .credit-edit-fields {
+    margin-right: 0;
+    margin-left: 0;
+  }
+}

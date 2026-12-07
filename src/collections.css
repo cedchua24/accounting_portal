@@ -18,6 +18,28 @@
   font-size: 9px;
 }
 
+.collection-branch-filter {
+  display: grid;
+  gap: 4px;
+  color: #748078;
+  font-size: 9px;
+}
+
+.collection-branch-filter select {
+  height: 36px;
+  min-width: 174px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  padding: 0 30px 0 9px;
+  color: #421e2e;
+}
+
+.collection-branch-filter select:disabled {
+  color: #9ca49f;
+  background: #f7f4f5;
+}
+
 .collection-date-filter input {
   height: 36px;
   min-width: 142px;
@@ -25,15 +47,15 @@
   border-radius: 8px;
   background: #fff;
   padding: 0 9px;
-  color: #263a30;
+  color: #421e2e;
 }
 
 .collection-today-button {
   height: 36px;
-  border: 1px solid #b9d1c3;
+  border: 1px solid #d5b5c3;
   border-radius: 8px;
-  background: #f2f8f4;
-  color: #2f6d53;
+  background: #f8f2f5;
+  color: #702c49;
   font-size: 10px;
   font-weight: 700;
   padding: 0 12px;
@@ -42,6 +64,15 @@
 .collection-search {
   height: 36px;
   width: 230px;
+}
+
+.collection-table .collection-table-row {
+  grid-template-columns: minmax(210px, 1.45fr) minmax(150px, 1.05fr) minmax(135px, .9fr) minmax(175px, 1.15fr) minmax(105px, .7fr) minmax(90px, .6fr) minmax(115px, .75fr);
+  min-width: 1080px;
+}
+
+.collection-table .collection-table-row > span:last-child {
+  text-align: right;
 }
 
 @media (max-width: 950px) {
@@ -67,6 +98,14 @@
 
   .collection-date-filter input {
     min-width: 0;
+    width: 100%;
+  }
+
+  .collection-branch-filter {
+    width: 100%;
+  }
+
+  .collection-branch-filter select {
     width: 100%;
   }
 }

@@ -6,7 +6,7 @@ import {
   ChevronLeft, ChevronRight, CircleHelp, CreditCard, Download, Eye, EyeOff, FileBarChart, Landmark,
   LayoutDashboard, Menu, MoreHorizontal, Plus, ReceiptText, RefreshCw,
   LockKeyhole, LogOut, Mail, Search, Settings, ShieldCheck, SlidersHorizontal, Sparkles, Store, Users,
-  WalletCards, X, Zap, Pencil, Save, Globe2, RotateCcw, HandCoins, Percent, UserRound,
+  WalletCards, X, XCircle, Zap, Pencil, Save, Globe2, RotateCcw, HandCoins, Percent, UserRound,
   BriefcaseBusiness, FolderTree, Tags, TableProperties, Truck, TrendingUp
 } from 'lucide-react';
 import './styles.css';
@@ -21,6 +21,8 @@ import './payables.css';
 import './dashboard-daily.css';
 import './dashboard-card-activity.css';
 import './delivery-payables.css';
+import './modal-readability.css';
+import './sidebar-theme.css';
 import { accountingApi, authApi } from './api.js';
 import DeliveryPayablesPage from './delivery-payables.jsx';
 import ForecastPage from './forecast.jsx';
@@ -63,6 +65,7 @@ const standalonePageTitles = {
   'delivery-payables': 'Delivery payables',
   'delivery-payables-list': 'Delivery payables list',
   collections: 'Collections',
+  payments: 'Payments',
   'upcoming-dues': 'Upcoming dues',
   'transfer-history': 'Transfer history',
   'refund-list': 'Customer refund list',
@@ -91,18 +94,22 @@ function pageFromPath(pathname) {
 const navGroups = [
   { label: 'Overview', items: [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }] },
   { label: 'Essentials', items: [
-    { id: 'cash-balance', label: 'Balances', icon: WalletCards },
     { id: 'accounts', label: 'Financial accounts', icon: Landmark, count: 8 },
+    { id: 'cash-balance', label: 'Balances', icon: WalletCards },
     { id: 'payables', label: 'Payables', icon: CalendarDays },
     { id: 'forecast', label: 'Forecasting', icon: TrendingUp },
-    { id: 'collections', label: 'Collections', icon: ArrowDownLeft },
-    { id: 'payments', label: 'Payments', icon: BadgeDollarSign },
-    { id: 'transfers', label: 'Transfer money', icon: ArrowLeftRight },
     { id: 'reconciliation', label: 'Reconciliation', icon: RefreshCw, count: 6 },
   ] },
+  { label: 'Cash flow', items: [
+    { id: 'collections', label: 'Collections', icon: ArrowDownLeft },
+    { id: 'payments', label: 'Payments', icon: BadgeDollarSign },
+  ] },
   { label: 'Operations', items: [
+    { id: 'transfers', label: 'Transfer money', icon: ArrowLeftRight },
     { id: 'delivery-payables', label: 'Delivery payables', icon: Truck },
     { id: 'refunds', label: 'Customer refunds', icon: RotateCcw },
+  ] },
+  { label: 'Financial instruments', items: [
     { id: 'credit-cards', label: 'Credit cards', icon: CreditCard },
     { id: 'loans', label: 'Loans', icon: HandCoins },
     { id: 'cheques', label: 'Cheques', icon: Banknote },
@@ -122,7 +129,10 @@ function Logo() {
 
 function Sidebar({ active, currentPath, setActive, open, close, user, onLogout }) {
   const selectedItem = sidebarSelection(active);
-  const [activeBranchCount, setActiveBranchCount] = useState(null);
+  const [activeBranches, setActiveBranches] = useState([]);
+  const [branchesLoaded, setBranchesLoaded] = useState(false);
+  const [branchListOpen, setBranchListOpen] = useState(false);
+  const branchListRef = useRef(null);
   const [transferMenuOpen, setTransferMenuOpen] = useState(selectedItem === 'transfers');
   const [refundMenuOpen, setRefundMenuOpen] = useState(selectedItem === 'refunds');
   const [deliveryPayablesMenuOpen, setDeliveryPayablesMenuOpen] = useState(selectedItem === 'delivery-payables');
@@ -146,27 +156,55 @@ function Sidebar({ active, currentPath, setActive, open, close, user, onLogout }
       .then(payload => {
         if (!mounted) return;
         const branches = Array.isArray(payload) ? payload : payload?.data || [];
-        setActiveBranchCount(branches.length);
+        setActiveBranches(branches);
+        setBranchesLoaded(true);
       })
       .catch(() => {
-        if (mounted) setActiveBranchCount(null);
+        if (mounted) setBranchesLoaded(true);
       });
 
     return () => { mounted = false; };
   }, []);
+  useEffect(() => {
+    if (!branchListOpen) return undefined;
+    const closeBranchList = event => {
+      if (!branchListRef.current?.contains(event.target)) setBranchListOpen(false);
+    };
+    const closeOnEscape = event => {
+      if (event.key === 'Escape') setBranchListOpen(false);
+    };
+    document.addEventListener('mousedown', closeBranchList);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('mousedown', closeBranchList);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [branchListOpen]);
 
-  const branchSummary = activeBranchCount === null
+  const branchSummary = !branchesLoaded
     ? 'Company-wide access'
-    : `${activeBranchCount} active branch${activeBranchCount === 1 ? '' : 'es'}`;
+    : `${activeBranches.length} active branch${activeBranches.length === 1 ? '' : 'es'}`;
 
   return <>
     {open && <button className="scrim" onClick={close} aria-label="Close navigation" />}
     <aside className={`sidebar ${open ? 'open' : ''}`}>
       <div className="sidebar-top"><AppLink href={pagePath('dashboard')} onNavigate={close} aria-label="MDR Accounting dashboard"><Logo /></AppLink><button className="mobile-close" onClick={close}><X size={20}/></button></div>
-      <div className="company-switcher">
-        <div className="company-avatar"><Building2 size={16}/></div>
-        <div><strong>All MDR branches</strong><span>{branchSummary}</span></div>
-        <ShieldCheck size={16} aria-label="Centralized accounting workspace" />
+      <div className="company-switcher-wrap" ref={branchListRef}>
+        <button type="button" className={`company-switcher ${branchListOpen ? 'open' : ''}`} aria-expanded={branchListOpen} aria-controls="sidebar-branch-list" onClick={() => setBranchListOpen(value => !value)}>
+          <span className="company-avatar"><Building2 size={16}/></span>
+          <span className="company-switcher-copy"><strong>All MDR branches</strong><span>{branchSummary}</span></span>
+          <ChevronDown className={branchListOpen ? 'open' : ''} size={16} aria-hidden="true"/>
+        </button>
+        {branchListOpen && <div className="company-branch-list" id="sidebar-branch-list" aria-label="Active MDR branches">
+          <div className="company-branch-list-head"><span>Branches in this workspace</span><ShieldCheck size={14} aria-label="Centralized accounting workspace"/></div>
+          {!branchesLoaded && <div className="company-branch-state"><RefreshCw className="spin" size={14}/>Loading branches…</div>}
+          {branchesLoaded && activeBranches.length === 0 && <div className="company-branch-state">No active branches found.</div>}
+          {activeBranches.map(branch => <div className="company-branch-row" key={branch.id}>
+            <span className="company-branch-icon"><Store size={14}/></span>
+            <span><strong>{branch.name}</strong><small>{branch.code || `Branch ${branch.id}`}</small></span>
+            <em>Active</em>
+          </div>)}
+        </div>}
       </div>
       <nav>
         {navGroups.map(group => <div className="nav-group" key={group.label}>
@@ -179,16 +217,16 @@ function Sidebar({ active, currentPath, setActive, open, close, user, onLogout }
             {refundMenuOpen && <div className="nav-submenu"><AppLink href={pagePath('refunds')} className={active === 'refunds' ? 'active' : ''} aria-current={active === 'refunds' ? 'page' : undefined} onNavigate={close}><Plus size={14}/><span>Add refund</span></AppLink><AppLink href={pagePath('refund-list')} className={active === 'refund-list' ? 'active' : ''} aria-current={active === 'refund-list' ? 'page' : undefined} onNavigate={close}><ReceiptText size={14}/><span>Refund list</span></AppLink></div>}
           </div> : item.id === 'transfers' ? <div className="nav-dropdown" key={item.id}>
             <button type="button" className={`nav-dropdown-toggle ${selectedItem === 'transfers' ? 'parent-active' : ''}`} aria-expanded={transferMenuOpen} onClick={() => setTransferMenuOpen(value => !value)}><item.icon size={18}/><span>{item.label}</span><ChevronDown className={transferMenuOpen ? 'open' : ''} size={15}/></button>
-            {transferMenuOpen && <div className="nav-submenu"><AppLink href={pagePath('transfer-history')} className={active === 'transfer-history' ? 'active' : ''} aria-current={active === 'transfer-history' ? 'page' : undefined} onNavigate={close}><ReceiptText size={14}/><span>History</span></AppLink></div>}
+            {transferMenuOpen && <div className="nav-submenu"><AppLink href={pagePath('transfers')} className={active === 'transfers' ? 'active' : ''} aria-current={active === 'transfers' ? 'page' : undefined} onNavigate={close}><Plus size={14}/><span>New transfer</span></AppLink><AppLink href={pagePath('transfer-history')} className={active === 'transfer-history' ? 'active' : ''} aria-current={active === 'transfer-history' ? 'page' : undefined} onNavigate={close}><ReceiptText size={14}/><span>History</span></AppLink></div>}
           </div> : item.id === 'credit-cards' ? <div className="nav-dropdown" key={item.id}>
             <button type="button" className={`nav-dropdown-toggle ${selectedItem === 'credit-cards' ? 'parent-active' : ''}`} aria-expanded={creditCardMenuOpen} onClick={() => setCreditCardMenuOpen(value => !value)}><item.icon size={18}/><span>{item.label}</span><ChevronDown className={creditCardMenuOpen ? 'open' : ''} size={15}/></button>
-            {creditCardMenuOpen && <div className="nav-submenu"><AppLink href={pagePath('credit-cards')} className={currentPath === '/credit-cards' || /^\/credit-cards\/(?!new$|upcoming$|paid$)[^/]+(?:\/adjustments)?$/.test(currentPath) ? 'active' : ''} aria-current={currentPath === '/credit-cards' ? 'page' : undefined} onNavigate={close}><ReceiptText size={14}/><span>Credit card accounts</span></AppLink><AppLink href={pagePath('credit-cards', null, { view: 'upcoming' })} className={currentPath === '/credit-cards/upcoming' ? 'active' : ''} aria-current={currentPath === '/credit-cards/upcoming' ? 'page' : undefined} onNavigate={close}><CalendarDays size={14}/><span>Upcoming dues</span></AppLink><AppLink href={pagePath('credit-cards', null, { view: 'paid' })} className={currentPath === '/credit-cards/paid' ? 'active' : ''} aria-current={currentPath === '/credit-cards/paid' ? 'page' : undefined} onNavigate={close}><CheckCircle2 size={14}/><span>Paid transactions</span></AppLink></div>}
+            {creditCardMenuOpen && <div className="nav-submenu"><AppLink href={pagePath('credit-cards')} className={currentPath === '/credit-cards' || /^\/credit-cards\/(?!new$|upcoming$|issues$|paid$)[^/]+(?:\/adjustments)?$/.test(currentPath) ? 'active' : ''} aria-current={currentPath === '/credit-cards' ? 'page' : undefined} onNavigate={close}><ReceiptText size={14}/><span>Credit card list</span></AppLink><AppLink href={pagePath('credit-cards', null, { view: 'upcoming' })} className={currentPath === '/credit-cards/upcoming' ? 'active' : ''} aria-current={currentPath === '/credit-cards/upcoming' ? 'page' : undefined} onNavigate={close}><CalendarDays size={14}/><span>Upcoming dues</span></AppLink><AppLink href={pagePath('credit-cards', null, { view: 'issues' })} className={currentPath === '/credit-cards/issues' ? 'active' : ''} aria-current={currentPath === '/credit-cards/issues' ? 'page' : undefined} onNavigate={close}><XCircle size={14}/><span>Credit card issues</span></AppLink><AppLink href={pagePath('credit-cards', null, { view: 'paid' })} className={currentPath === '/credit-cards/paid' ? 'active' : ''} aria-current={currentPath === '/credit-cards/paid' ? 'page' : undefined} onNavigate={close}><CheckCircle2 size={14}/><span>Paid transactions</span></AppLink></div>}
           </div> : item.id === 'loans' ? <div className="nav-dropdown" key={item.id}>
             <button type="button" className={`nav-dropdown-toggle ${selectedItem === 'loans' ? 'parent-active' : ''}`} aria-expanded={loanMenuOpen} onClick={() => setLoanMenuOpen(value => !value)}><item.icon size={18}/><span>{item.label}</span><ChevronDown className={loanMenuOpen ? 'open' : ''} size={15}/></button>
-            {loanMenuOpen && <div className="nav-submenu"><AppLink href={pagePath('loans')} className={currentPath === '/loans' || /^\/loans\/(?!new$|upcoming$|paid$)[^/]+$/.test(currentPath) ? 'active' : ''} aria-current={currentPath === '/loans' ? 'page' : undefined} onNavigate={close}><ReceiptText size={14}/><span>Loan list</span></AppLink><AppLink href={pagePath('loans', null, { view: 'upcoming' })} className={currentPath === '/loans/upcoming' ? 'active' : ''} aria-current={currentPath === '/loans/upcoming' ? 'page' : undefined} onNavigate={close}><CalendarDays size={14}/><span>Upcoming dues</span></AppLink><AppLink href={pagePath('loans', null, { view: 'paid' })} className={currentPath === '/loans/paid' ? 'active' : ''} aria-current={currentPath === '/loans/paid' ? 'page' : undefined} onNavigate={close}><CheckCircle2 size={14}/><span>Paid loans</span></AppLink></div>}
+            {loanMenuOpen && <div className="nav-submenu"><AppLink href={pagePath('loans')} className={currentPath === '/loans' || /^\/loans\/(?!new$|upcoming$|issues$|paid$)[^/]+$/.test(currentPath) ? 'active' : ''} aria-current={currentPath === '/loans' ? 'page' : undefined} onNavigate={close}><ReceiptText size={14}/><span>Loan list</span></AppLink><AppLink href={pagePath('loans', null, { view: 'upcoming' })} className={currentPath === '/loans/upcoming' ? 'active' : ''} aria-current={currentPath === '/loans/upcoming' ? 'page' : undefined} onNavigate={close}><CalendarDays size={14}/><span>Upcoming dues</span></AppLink><AppLink href={pagePath('loans', null, { view: 'issues' })} className={currentPath === '/loans/issues' ? 'active' : ''} aria-current={currentPath === '/loans/issues' ? 'page' : undefined} onNavigate={close}><XCircle size={14}/><span>Loan issues</span></AppLink><AppLink href={pagePath('loans', null, { view: 'paid' })} className={currentPath === '/loans/paid' ? 'active' : ''} aria-current={currentPath === '/loans/paid' ? 'page' : undefined} onNavigate={close}><CheckCircle2 size={14}/><span>Paid loans</span></AppLink></div>}
           </div> : item.id === 'cheques' ? <div className="nav-dropdown" key={item.id}>
             <button type="button" className={`nav-dropdown-toggle ${selectedItem === 'cheques' ? 'parent-active' : ''}`} aria-expanded={chequeMenuOpen} onClick={() => setChequeMenuOpen(value => !value)}><item.icon size={18}/><span>{item.label}</span><ChevronDown className={chequeMenuOpen ? 'open' : ''} size={15}/></button>
-            {chequeMenuOpen && <div className="nav-submenu"><AppLink href={pagePath('cheques', null, { view: 'checking-accounts' })} className={currentPath === '/cheques/checking-accounts' || /^\/cheques\/checking-accounts\/[^/]+$/.test(currentPath) ? 'active' : ''} onNavigate={close}><Landmark size={14}/><span>Checking accounts</span></AppLink><AppLink href={pagePath('cheques')} className={currentPath === '/cheques' ? 'active' : ''} onNavigate={close}><ReceiptText size={14}/><span>Cheque list</span></AppLink><AppLink href={pagePath('cheques', null, { view: 'due' })} className={currentPath === '/cheques/due' || /^\/cheques\/banks\/[^/]+\/dues$/.test(currentPath) ? 'active' : ''} onNavigate={close}><CalendarDays size={14}/><span>Cheque due</span></AppLink><AppLink href={pagePath('cheques', null, { view: 'paid' })} className={currentPath === '/cheques/paid' || /^\/cheques\/paid\/[^/]+$/.test(currentPath) ? 'active' : ''} onNavigate={close}><CheckCircle2 size={14}/><span>Cheque paid</span></AppLink></div>}
+            {chequeMenuOpen && <div className="nav-submenu"><AppLink href={pagePath('cheques', null, { view: 'checking-accounts' })} className={currentPath === '/cheques/checking-accounts' || /^\/cheques\/checking-accounts\/[^/]+$/.test(currentPath) ? 'active' : ''} onNavigate={close}><Landmark size={14}/><span>Checking accounts</span></AppLink><AppLink href={pagePath('cheques')} className={currentPath === '/cheques' ? 'active' : ''} onNavigate={close}><ReceiptText size={14}/><span>Cheque list</span></AppLink><AppLink href={pagePath('cheques', null, { view: 'due' })} className={currentPath === '/cheques/due' || /^\/cheques\/banks\/[^/]+\/dues$/.test(currentPath) ? 'active' : ''} onNavigate={close}><CalendarDays size={14}/><span>Cheque due</span></AppLink><AppLink href={pagePath('cheques', null, { view: 'issues' })} className={currentPath === '/cheques/issues' ? 'active' : ''} onNavigate={close}><XCircle size={14}/><span>Cheque issues</span></AppLink><AppLink href={pagePath('cheques', null, { view: 'paid' })} className={currentPath === '/cheques/paid' || /^\/cheques\/paid\/[^/]+$/.test(currentPath) ? 'active' : ''} onNavigate={close}><CheckCircle2 size={14}/><span>Cheque paid</span></AppLink></div>}
           </div> : item.id === 'expenses' ? <div className="nav-dropdown expense-nav" key={item.id}>
             <button type="button" className={`nav-dropdown-toggle ${selectedItem === 'expenses' ? 'parent-active' : ''}`} aria-expanded={expenseMenuOpen} onClick={() => setExpenseMenuOpen(value => !value)}><item.icon size={18}/><span>{item.label}</span><ChevronDown className={expenseMenuOpen ? 'open' : ''} size={15}/></button>
             {expenseMenuOpen && <div className="nav-submenu expense-nav-submenu"><AppLink href={pagePath('expenses', null, { view: 'chart-accounts' })} className={currentPath === '/expenses/chart-accounts' ? 'active' : ''} aria-current={currentPath === '/expenses/chart-accounts' ? 'page' : undefined} onNavigate={close}><FolderTree size={14}/><span>Chart of Accounts</span></AppLink><AppLink href={pagePath('expenses', null, { view: 'types' })} className={currentPath === '/expenses/types' ? 'active' : ''} aria-current={currentPath === '/expenses/types' ? 'page' : undefined} onNavigate={close}><Tags size={14}/><span>Expense Type</span></AppLink><AppLink href={pagePath('expenses', null, { view: 'categories' })} className={currentPath === '/expenses/categories' ? 'active' : ''} aria-current={currentPath === '/expenses/categories' ? 'page' : undefined} onNavigate={close}><TableProperties size={14}/><span>Expense Category</span></AppLink><AppLink href={pagePath('expenses', null, { view: 'items' })} className={currentPath === '/expenses/items' ? 'active' : ''} aria-current={currentPath === '/expenses/items' ? 'page' : undefined} onNavigate={close}><ReceiptText size={14}/><span>Expense</span></AppLink><AppLink href={pagePath('expenses', null, { view: 'ledger' })} className={currentPath === '/expenses' || currentPath === '/expenses/ledger' || currentPath === '/expenses/approvals' ? 'active' : ''} aria-current={currentPath === '/expenses' || currentPath === '/expenses/ledger' ? 'page' : undefined} onNavigate={close}><BadgeDollarSign size={14}/><span>Expense Transaction</span></AppLink></div>}
@@ -238,12 +276,12 @@ function MiniChart({ dataPoints }) {
   const lastValue = values.at(-1) || 0;
   return <div className="chart-wrap">
     <svg viewBox="0 0 560 140" preserveAspectRatio="none" aria-label="Cash flow trend chart">
-      <defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#37765c" stopOpacity=".24"/><stop offset="1" stopColor="#37765c" stopOpacity="0"/></linearGradient></defs>
-      {[24,54,84,114].map(y => <line key={y} x1="0" x2="560" y1={y} y2={y} stroke="#e9eee9" strokeWidth="1" strokeDasharray="4 5"/>)}
-      <line x1="0" x2="560" y1={baselineY} y2={baselineY} stroke="#dce4de" strokeWidth="1"/>
+      <defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#793452" stopOpacity=".24"/><stop offset="1" stopColor="#793452" stopOpacity="0"/></linearGradient></defs>
+      {[24,54,84,114].map(y => <line key={y} x1="0" x2="560" y1={y} y2={y} stroke="#efe8eb" strokeWidth="1" strokeDasharray="4 5"/>)}
+      <line x1="0" x2="560" y1={baselineY} y2={baselineY} stroke="#e6dadf" strokeWidth="1"/>
       {chartPoints.length > 0 && <polygon points={`0,${baselineY} ${linePoints} 560,${baselineY}`} fill="url(#area)"/>}
-      {chartPoints.length > 0 && <polyline points={linePoints} fill="none" stroke="#2f6d53" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>}
-      {chartPoints.length > 0 && <circle cx={xFor(chartPoints.length - 1)} cy={yFor(lastValue)} r="5" fill="#fff" stroke="#2f6d53" strokeWidth="3"/>}
+      {chartPoints.length > 0 && <polyline points={linePoints} fill="none" stroke="#702c49" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>}
+      {chartPoints.length > 0 && <circle cx={xFor(chartPoints.length - 1)} cy={yFor(lastValue)} r="5" fill="#fff" stroke="#702c49" strokeWidth="3"/>}
     </svg>
     <div className="chart-labels">{labelIndexes.map(index => <span key={chartPoints[index]?.date || index}>{chartPoints[index]?.date ? shortDate(chartPoints[index].date) : ''}</span>)}</div>
   </div>;
@@ -509,6 +547,9 @@ function CollectionsPage() {
   const today = localIsoDate(new Date());
   const [filter, setFilter] = useState('All');
   const [search, setSearch] = useState('');
+  const [branches, setBranches] = useState([]);
+  const [branchId, setBranchId] = useState('');
+  const [branchesLoading, setBranchesLoading] = useState(true);
   const [dateFrom, setDateFrom] = useState(today);
   const [dateTo, setDateTo] = useState(today);
   const [page, setPage] = useState(1);
@@ -518,10 +559,26 @@ function CollectionsPage() {
 
   useEffect(() => {
     let current = true;
+    accountingApi.branches('?active=1')
+      .then(response => {
+        if (current) setBranches(Array.isArray(response) ? response : response?.data || []);
+      })
+      .catch(() => {
+        if (current) setBranches([]);
+      })
+      .finally(() => {
+        if (current) setBranchesLoading(false);
+      });
+    return () => { current = false; };
+  }, []);
+
+  useEffect(() => {
+    let current = true;
     const timer = window.setTimeout(() => {
       const params = new URLSearchParams({ page: String(page), per_page: '15' });
       params.set('day_from', dateFrom);
       params.set('day_to', dateTo);
+      if (branchId) params.set('branch_id', branchId);
       if (filter !== 'All') params.set('status', filter.toLowerCase());
       if (search.trim()) params.set('search', search.trim());
       setLoading(true);
@@ -536,7 +593,7 @@ function CollectionsPage() {
       current = false;
       window.clearTimeout(timer);
     };
-  }, [filter, search, dateFrom, dateTo, page]);
+  }, [filter, search, branchId, dateFrom, dateTo, page]);
 
   const summary = payload?.summary || {};
   const records = Array.isArray(payload?.data) ? payload.data : [];
@@ -548,6 +605,10 @@ function CollectionsPage() {
   };
   const changeSearch = event => {
     setSearch(event.target.value);
+    setPage(1);
+  };
+  const changeBranch = event => {
+    setBranchId(event.target.value);
     setPage(1);
   };
   const changeDateFrom = event => {
@@ -574,19 +635,18 @@ function CollectionsPage() {
     <div className="title-row"><div><p className="eyebrow">MONEY</p><h1>Daily collections</h1><p>Track incoming customer collections by day or across a selected date range.</p></div><button className="secondary-button"><Download size={17}/>Export</button></div>
     <section className="summary-strip"><div><span>{isDaily ? 'Daily volume' : 'Range volume'}</span><strong>{peso.format(Number(summary.total_volume || 0))}</strong><small className="collection-period-label">{periodLabel}</small></div><div><span>Transactions</span><strong>{Number(summary.transaction_count || 0)}</strong></div><div><span>Needs review</span><strong className="amber">{Number(summary.needs_review_count || 0)}</strong></div><div><span>Posted</span><strong>{Number(summary.posted_count || 0)}</strong></div></section>
     <section className="panel table-panel">
-      <div className="table-toolbar collection-toolbar"><div className="segmented">{['All','Posted','Review'].map(value => <button key={value} className={filter === value ? 'active' : ''} onClick={() => changeFilter(value)}>{value}</button>)}</div><div className="toolbar-right collection-toolbar-right"><label className="collection-date-filter"><span>Date from</span><input type="date" value={dateFrom} max={dateTo} onChange={changeDateFrom}/></label><label className="collection-date-filter"><span>Date to</span><input type="date" value={dateTo} min={dateFrom} onChange={changeDateTo}/></label>{(dateFrom !== today || dateTo !== today) && <button type="button" className="collection-today-button" onClick={showToday}>Today</button>}<label className="small-search collection-search"><Search size={16}/><input value={search} onChange={changeSearch} placeholder="Search customer, order, account…"/></label></div></div>
+      <div className="table-toolbar collection-toolbar"><div className="segmented">{['All','Posted','Review'].map(value => <button key={value} className={filter === value ? 'active' : ''} onClick={() => changeFilter(value)}>{value}</button>)}</div><div className="toolbar-right collection-toolbar-right"><label className="collection-branch-filter"><span>Branch</span><select value={branchId} onChange={changeBranch} disabled={branchesLoading}><option value="">All branches</option>{branches.map(branch => <option value={branch.id} key={branch.id}>{branch.name}</option>)}</select></label><label className="collection-date-filter"><span>Date from</span><input type="date" value={dateFrom} max={dateTo} onChange={changeDateFrom}/></label><label className="collection-date-filter"><span>Date to</span><input type="date" value={dateTo} min={dateFrom} onChange={changeDateTo}/></label>{(dateFrom !== today || dateTo !== today) && <button type="button" className="collection-today-button" onClick={showToday}>Today</button>}<label className="small-search collection-search"><Search size={16}/><input value={search} onChange={changeSearch} placeholder="Search customer, order, account…"/></label></div></div>
       {loading && !payload && <div className="account-state"><RefreshCw className="spin" size={22}/><h2>Loading collections…</h2></div>}
       {!loading && error && <div className="account-state error-state"><CircleHelp size={22}/><h2>Collections could not be loaded</h2><p>{error}</p></div>}
       {!error && payload && <>
-        <div className="data-table"><div className="table-row table-head"><span>Customer / reference</span><span>Branch</span><span>Account / method</span><span>Date</span><span>Status</span><span>Amount</span></div>
+        <div className="data-table collection-table"><div className="table-row table-head collection-table-row"><span>Collection ID</span><span>Customer name</span><span>Branch</span><span>Account / method</span><span>Date</span><span>Status</span><span>Amount</span></div>
           {records.map(item => {
             const line = item.receiving_lines?.[0];
             const account = line?.financial_account;
             const method = line?.payment_method;
-            const externalOrderId = item.sales_invoice?.external_order_id;
-            const reference = externalOrderId ? `Order #${externalOrderId}` : item.sales_invoice?.number || item.reference || item.number;
             const extraAccounts = Math.max(0, Number(item.receiving_lines?.length || 0) - 1);
-            return <div className="table-row" key={item.id}><span><strong>{item.customer?.name || 'Customer payment'}</strong><small>{reference}</small></span><span>{item.branch?.name || '—'}</span><span><strong>{account?.name || '—'}{extraAccounts ? ` +${extraAccounts}` : ''}</strong><small>{[method?.name, account?.masked_account_number].filter(Boolean).join(' · ') || '—'}</small></span><span>{calendarDate(item.payment_date)}</span><span><StatusPill status={item.status === 'review' ? 'Review' : 'Posted'}/></span><span className="green"><strong>{money(item.amount, item.currency || 'PHP')}</strong></span></div>;
+            const collectionCode = item.record_code || recordDisplayId('CO', item.id, item.payment_date, item.branch?.id);
+            return <div className="table-row collection-table-row" key={item.id}><span><strong>{collectionCode}</strong></span><span><strong>{item.customer?.name || 'Customer payment'}</strong><small>{item.customer?.code || 'Customer'}</small></span><span>{item.branch?.name || '—'}</span><span><strong>{account?.name || '—'}{extraAccounts ? ` +${extraAccounts}` : ''}</strong><small>{[method?.name, account?.masked_account_number].filter(Boolean).join(' · ') || '—'}</small></span><span>{calendarDate(item.payment_date)}</span><span><StatusPill status={item.status === 'review' ? 'Review' : 'Posted'}/></span><span className="green"><strong>{money(item.amount, item.currency || 'PHP')}</strong></span></div>;
           })}
         </div>
         {records.length === 0 && <div className="account-state"><ArrowDownLeft size={22}/><h2>No collections found</h2><p>No customer collections matched {periodLabel}. Try another date range, status, or search term.</p></div>}
@@ -742,7 +802,7 @@ function CashBalancePage({ onOpenAccount }) {
   const accountCategory = account => definitions.find(definition => definition.kinds.includes(String(account.kind || '').toLowerCase())) || definitions[0];
   const summaries = definitions.map(definition => {
     const matching = accounts.filter(account => definition.kinds.includes(String(account.kind || '').toLowerCase()));
-    return { ...definition, count: matching.length, total: matching.reduce((sum, account) => sum + account.availableBalance, 0) };
+    return { ...definition, count: matching.length, total: matching.reduce((sum, account) => sum + account.availableMoneyBalance, 0) };
   });
   const total = summaries.reduce((sum, summary) => sum + summary.total, 0);
   const normalizedSearch = search.trim().toLowerCase();
@@ -858,7 +918,7 @@ function PayablesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [source, setSource] = useState({ cards: [], loans: [], loanDues: [], cheques: [], deliveryFees: [] });
-  const bounds = periodMode === 'week' ? payableWeekBounds(weekAnchor) : payableMonthBounds(month);
+  const bounds = periodMode === 'all' ? { start: '2000-01-01', end: '2100-12-31' } : periodMode === 'week' ? payableWeekBounds(weekAnchor) : payableMonthBounds(month);
 
   useEffect(() => {
     let current = true;
@@ -887,7 +947,7 @@ function PayablesPage() {
 
   const withinPeriod = value => {
     const date = normalizePayableDate(value);
-    return date && date >= bounds.start && date <= bounds.end;
+    return date && (periodMode === 'all' || (date >= bounds.start && date <= bounds.end));
   };
   const definitions = [
     { key: 'credit-card', keyword: 'CC', searchKeywords: ['cc', 'credit card', 'card'], label: 'Credit cards', Icon: CreditCard, href: pagePath('credit-cards', null, { view: 'upcoming' }) },
@@ -910,7 +970,7 @@ function PayablesPage() {
   const loanRows = source.loanDues.map(item => ({
     key: `loan-${item.id}`,
     type: 'loan',
-    title: item.loan_number || item.loan?.number || `Loan ${item.loan_id}`,
+    title: recordDisplayId('LOAN', item.loan_id || item.loan?.id, item.loan?.start_date || item.start_date || item.created_at),
     detail: item.party || item.display_person || item.financial_account || 'Borrowed loan',
     reference: `Installment ${item.installment_number || '—'} of ${item.term_months || '—'}`,
     dueDate: normalizePayableDate(item.due_date),
@@ -967,15 +1027,16 @@ function PayablesPage() {
     return (typeFilter === 'all' || item.type === typeFilter)
       && (!normalizedSearch || searchable.some(value => String(value || '').toLowerCase().includes(normalizedSearch)));
   });
-  const selectedPeriodLabel = periodMode === 'week'
+  const selectedPeriodLabel = periodMode === 'all' ? 'All unpaid due dates' : periodMode === 'week'
     ? `${new Date(`${bounds.start}T00:00:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })} – ${new Date(`${bounds.end}T00:00:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}`
     : new Intl.DateTimeFormat('en-PH', { month: 'long', year: 'numeric' }).format(new Date(`${bounds.start}T00:00:00`));
-  const periodNoun = periodMode === 'week' ? 'week' : 'month';
+  const periodNoun = periodMode === 'all' ? 'date range' : periodMode === 'week' ? 'week' : 'month';
   const calendarDays = periodMode === 'week' ? payableWeekDays(weekAnchor) : payableCalendarDays(month);
   const calendarWeekdays = periodMode === 'week'
     ? calendarDays.map(day => day.date.toLocaleDateString('en-PH', { weekday: 'long' }))
     : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const movePeriod = amount => {
+    if (periodMode === 'all') return;
     if (periodMode === 'week') {
       const date = new Date(`${weekAnchor}T00:00:00`);
       date.setDate(date.getDate() + amount * 7);
@@ -990,11 +1051,11 @@ function PayablesPage() {
   }, {});
 
   return <main className="content inner-page payables-page">
-    <div className="title-row"><div><p className="eyebrow">MONEY</p><h1>Payables</h1><p>Monitor unpaid credit-card statements, borrowed-loan installments, outstanding cheques, and delivery fees collected from customers.</p></div><div className="payables-title-actions"><div className="segmented"><button type="button" className={periodMode === 'week' ? 'active' : ''} onClick={() => setPeriodMode('week')}>Week</button><button type="button" className={periodMode === 'month' ? 'active' : ''} onClick={() => setPeriodMode('month')}>Month</button></div><label>Payable {periodNoun}{periodMode === 'week' ? <input type="week" value={payableWeekValue(weekAnchor)} onChange={event => setWeekAnchor(payableWeekAnchor(event.target.value, todayDate))}/> : <input type="month" value={month} onChange={event => setMonth(event.target.value || currentMonth)}/>}</label><button type="button" className="secondary-button" onClick={() => setRefreshVersion(value => value + 1)} disabled={loading}><RefreshCw className={loading ? 'spin' : ''} size={16}/>Refresh</button></div></div>
-    <section className="payables-overview"><article className="overall"><span>Overall unpaid payables</span><strong>{peso.format(overallTotal)}</strong><small>All unpaid balances, regardless of due date</small></article><article className="monthly"><span>Payable within {selectedPeriodLabel}</span><strong>{peso.format(monthlyTotal)}</strong><small>{monthlyRows.length} due item{monthlyRows.length === 1 ? '' : 's'} within this {periodNoun} only</small></article></section>
+    <div className="title-row"><div><p className="eyebrow">MONEY</p><h1>Payables</h1><p>Monitor unpaid credit-card statements, borrowed-loan installments, outstanding cheques, and delivery fees collected from customers.</p></div><div className="payables-title-actions"><div className="segmented"><button type="button" className={periodMode === 'week' ? 'active' : ''} onClick={() => setPeriodMode('week')}>Week</button><button type="button" className={periodMode === 'month' ? 'active' : ''} onClick={() => setPeriodMode('month')}>Month</button><button type="button" className={periodMode === 'all' ? 'active' : ''} onClick={() => { setPeriodMode('all'); setViewMode('list'); }}>All</button></div>{periodMode !== 'all' && <label>Payable {periodNoun}{periodMode === 'week' ? <input type="week" value={payableWeekValue(weekAnchor)} onChange={event => setWeekAnchor(payableWeekAnchor(event.target.value, todayDate))}/> : <input type="month" value={month} onChange={event => setMonth(event.target.value || currentMonth)}/>}</label>}<button type="button" className="secondary-button" onClick={() => setRefreshVersion(value => value + 1)} disabled={loading}><RefreshCw className={loading ? 'spin' : ''} size={16}/>Refresh</button></div></div>
+    <section className="payables-overview"><article className="overall"><span>Overall unpaid payables</span><strong>{peso.format(overallTotal)}</strong><small>All unpaid balances, regardless of due date</small></article><article className="monthly"><span>{periodMode === 'all' ? 'All unpaid items' : `Payable within ${selectedPeriodLabel}`}</span><strong>{peso.format(monthlyTotal)}</strong><small>{monthlyRows.length} due item{monthlyRows.length === 1 ? '' : 's'}{periodMode === 'all' ? ' across all due dates' : ` within this ${periodNoun} only`}</small></article></section>
     <section className="payable-type-grid">{definitions.map(definition => { const TypeIcon = definition.Icon; const count = monthlyRows.filter(item => item.type === definition.key).length; return <button type="button" className={`payable-type-card ${typeFilter === definition.key ? 'active' : ''}`} key={definition.key} onClick={() => setTypeFilter(current => current === definition.key ? 'all' : definition.key)}><span><TypeIcon size={18}/></span><div><small>{definition.label}</small><strong>{peso.format(monthByType[definition.key] || 0)}</strong><em>{count} due this {periodNoun} · {peso.format(overallByType[definition.key] || 0)} overall</em></div></button>; })}</section>
     <section className="panel payables-panel">
-      <div className="payables-toolbar payables-calendar-toolbar"><div className="payables-calendar-heading"><div className="payables-month-navigation"><button type="button" aria-label={`Previous ${periodNoun}`} onClick={() => movePeriod(-1)}><ChevronLeft size={17}/></button><button type="button" className="today-button" onClick={goToCurrentPeriod}>Today</button><button type="button" aria-label={`Next ${periodNoun}`} onClick={() => movePeriod(1)}><ChevronRight size={17}/></button></div><div><h2>{selectedPeriodLabel}</h2><p>{visibleRows.length} visible due item{visibleRows.length === 1 ? '' : 's'} · {money(visibleRows.reduce((total, item) => total + item.amount, 0), 'PHP')}</p></div></div><div className="payables-view-actions"><div className="payables-view-switch segmented"><button type="button" className={viewMode === 'calendar' ? 'active' : ''} onClick={() => setViewMode('calendar')}><CalendarDays size={14}/>Calendar</button><button type="button" className={viewMode === 'list' ? 'active' : ''} onClick={() => setViewMode('list')}><ReceiptText size={14}/>List</button></div><label className="small-search payables-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search account or reference"/></label></div></div>
+      <div className="payables-toolbar payables-calendar-toolbar"><div className="payables-calendar-heading">{periodMode !== 'all' && <div className="payables-month-navigation"><button type="button" aria-label={`Previous ${periodNoun}`} onClick={() => movePeriod(-1)}><ChevronLeft size={17}/></button><button type="button" className="today-button" onClick={goToCurrentPeriod}>Today</button><button type="button" aria-label={`Next ${periodNoun}`} onClick={() => movePeriod(1)}><ChevronRight size={17}/></button></div>}<div><h2>{selectedPeriodLabel}</h2><p>{visibleRows.length} visible due item{visibleRows.length === 1 ? '' : 's'} · {money(visibleRows.reduce((total, item) => total + item.amount, 0), 'PHP')}</p></div></div><div className="payables-view-actions"><div className="payables-view-switch segmented">{periodMode !== 'all' && <button type="button" className={viewMode === 'calendar' ? 'active' : ''} onClick={() => setViewMode('calendar')}><CalendarDays size={14}/>Calendar</button>}<button type="button" className={viewMode === 'list' ? 'active' : ''} onClick={() => setViewMode('list')}><ReceiptText size={14}/>List</button></div><label className="small-search payables-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search account or reference"/></label></div></div>
       <div className="payables-filter-bar"><div className="segmented">{[{ key: 'all', label: 'All' }, ...definitions].map(option => <button type="button" key={option.key} className={typeFilter === option.key ? 'active' : ''} onClick={() => setTypeFilter(option.key)}>{option.label}</button>)}</div><div className="payable-calendar-legend">{definitions.map(definition => <span className={definition.key} key={definition.key}><i/>{definition.label}</span>)}</div></div>
       {loading && <div className="account-state"><RefreshCw className="spin" size={22}/><h2>Loading payables…</h2><p>Combining credit-card, loan, cheque, and delivery-fee dues.</p></div>}
       {!loading && error && <div className="account-state error-state"><CircleHelp size={22}/><h2>Payables could not be loaded</h2><p>{error}</p></div>}
@@ -1070,7 +1131,6 @@ function TransfersPage({ onViewHistory }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
-  const [createdTransfer, setCreatedTransfer] = useState(null);
   const transferSubmitLock = useRef(false);
 
   const loadAccounts = () => loadEveryPage(page => accountingApi.financialAccounts(`?active=1&page=${page}`))
@@ -1104,10 +1164,6 @@ function TransfersPage({ onViewHistory }) {
       .finally(() => current && setExternalOptionsLoading(false));
     return () => { current = false; };
   }, [form.destination_type, externalOptionsLoaded]);
-
-  const refreshTransferData = async () => {
-    setAccounts(await loadAccounts());
-  };
 
   const transferEnabled = account => !account.applications?.length || account.applications.some(application => application.application === 'account_transfer' || application.type?.code === 'account_transfer');
   const compatibleKinds = form.transfer_method === 'cash' ? ['cash'] : form.transfer_method === 'e_wallet' ? ['e_wallet'] : form.transfer_method === 'cheque' ? ['checking_account'] : ['bank_account', 'checking_account'];
@@ -1211,22 +1267,8 @@ function TransfersPage({ onViewHistory }) {
         payload.external_account_name = form.external_account_name.trim() || null;
         payload.external_account_number = form.external_account_number.trim() || null;
       }
-      const result = await accountingApi.createTransfer(payload);
-      const transfer = result?.data || result;
-      const completedTransfer = {
-        ...transfer,
-        _source_name: selectedSource?.name || 'Source account',
-        _destination_name: form.destination_type === 'internal' ? selectedDestination?.name || 'Destination account' : form.external_account_name || 'External recipient',
-        _method: form.transfer_method,
-      };
-      let balancesRefreshed = true;
-      try {
-        await refreshTransferData();
-      } catch {
-        balancesRefreshed = false;
-      }
-      setForm(current => ({ ...emptyTransferForm(), transfer_method: current.transfer_method, destination_type: current.destination_type }));
-      setCreatedTransfer({ ...completedTransfer, _balances_refreshed: balancesRefreshed });
+      await accountingApi.createTransfer(payload);
+      onViewHistory?.();
     } catch (requestError) {
       setError(requestError.message || 'Transfer could not be created.');
       setFieldErrors(requestError.details || {});
@@ -1239,7 +1281,7 @@ function TransfersPage({ onViewHistory }) {
   if (loading) return <main className="content inner-page"><section className="panel transaction-state"><RefreshCw className="spin" size={22}/><strong>Loading transfer workspace…</strong></section></main>;
 
   return <main className="content inner-page transfer-page">
-    <div className="title-row"><div><p className="eyebrow">MONEY</p><h1>Transfer money</h1><p>Move funds between your accounts or record money sent to an external person or account.</p></div><AppLink href={pagePath('transfer-history')} className="secondary-button"><ReceiptText size={16}/>View transfer history</AppLink></div>
+    <div className="title-row"><div><p className="eyebrow">MONEY</p><h1>New transfer</h1><p>Move funds between your accounts or record money sent to an external person or account.</p></div><AppLink href={pagePath('transfer-history')} className="secondary-button"><ReceiptText size={16}/>View transfer history</AppLink></div>
     {error && <div className="account-save-message error"><CircleHelp size={18}/><span><strong>Transfer needs attention</strong>{error}</span><button onClick={() => setError('')}>Dismiss</button></div>}
 
     <section className="transfer-layout">
@@ -1270,12 +1312,13 @@ function TransfersPage({ onViewHistory }) {
 
       <aside className="panel transfer-preview">
         <p className="eyebrow">TRANSFER PREVIEW</p><h2>{numericAmount > 0 ? money(numericAmount, form.currency) : money(0, form.currency)}</h2>
-        <div className="transfer-route"><span className="account-logo large" style={{background:selectedSource?.color || '#789087'}}>{selectedSource?.initials || '?'}</span><div><small>From</small><strong>{selectedSource?.name || 'Choose source'}</strong><span>{humanize(form.transfer_method)}</span></div><ArrowLeftRight size={18}/><span className="account-logo large" style={{background:form.destination_type === 'internal' ? selectedDestination?.color || '#789087' : '#3c6d91'}}>{form.destination_type === 'internal' ? selectedDestination?.initials || '?' : <Globe2 size={17}/>}</span><div><small>To</small><strong>{form.destination_type === 'internal' ? selectedDestination?.name || 'Choose account' : form.external_account_name || 'External recipient'}</strong><span>{form.destination_type === 'external' ? form.external_institution_name || 'Outside this portal' : form.currency}</span></div></div>
+        <div className="transfer-route"><span className="account-logo large" style={{background:selectedSource?.color || '#a6627f'}}>{selectedSource?.initials || '?'}</span><div><small>From</small><strong>{selectedSource?.name || 'Choose source'}</strong><span>{humanize(form.transfer_method)}</span></div><ArrowLeftRight size={18}/><span className="account-logo large" style={{background:form.destination_type === 'internal' ? selectedDestination?.color || '#a6627f' : '#3c6d91'}}>{form.destination_type === 'internal' ? selectedDestination?.initials || '?' : <Globe2 size={17}/>}</span><div><small>To</small><strong>{form.destination_type === 'internal' ? selectedDestination?.name || 'Choose account' : form.external_account_name || 'External recipient'}</strong><span>{form.destination_type === 'external' ? form.external_institution_name || 'Outside this portal' : form.currency}</span></div></div>
         <dl className="transfer-preview-list"><div><dt>Date</dt><dd>{calendarDate(form.transfer_date)}</dd></div><div><dt>Destination</dt><dd>{humanize(form.destination_type)}</dd></div><div><dt>Posting</dt><dd>{form.post ? 'Post now' : 'Save draft'}</dd></div></dl>
         {form.destination_type === 'external' && <p className="transfer-disbursement-note"><ShieldCheck size={15}/>This records the accounting transaction only. The actual bank, wallet, cash, or cheque delivery happens outside this portal unless a provider integration is added.</p>}
       </aside>
     </section>
 
+    {submitting && <div className="modal-backdrop transfer-processing-backdrop" role="status" aria-live="polite"><div className="modal transfer-processing-modal"><div className="transfer-processing-spinner"><RefreshCw className="spin" size={30}/></div><p className="eyebrow">TRANSFER IN PROGRESS</p><h2>{form.post ? 'Posting transfer…' : 'Saving transfer draft…'}</h2><strong>{money(numericAmount, form.currency)}</strong><p>Please wait while the transfer is recorded. You will be redirected to Transfer history when it is complete.</p><div className="transfer-processing-warning"><ShieldCheck size={16}/><span>Do not submit again or close this page.</span></div></div></div>}
   </main>;
 }
 
@@ -1437,7 +1480,7 @@ function CustomerRefundsPage({ onViewList }) {
   return <main className="content inner-page transfer-page refund-page">
     <div className="title-row"><div><p className="eyebrow">MONEY</p><h1>Customer refund</h1><p>Select the branch and search for an eligible customer order transaction.</p></div><AppLink href={pagePath('refund-list')} className="secondary-button"><ReceiptText size={16}/>View refund list</AppLink></div>
     {error && <div className="account-save-message error"><CircleHelp size={18}/><span><strong>Refund needs attention</strong>{error}</span><button type="button" onClick={() => setError('')}>Dismiss</button></div>}
-    {createdRefund && <div className="account-save-message success"><Check size={18}/><span><strong>{createdRefund.status === 'posted' ? 'Refund posted' : 'Draft saved'}</strong>{createdRefund.number || createdRefund.reference || 'Customer refund'} · {money(createdRefund.amount, createdRefund.currency || 'PHP')}</span><button type="button" onClick={() => setCreatedRefund(null)}>Dismiss</button></div>}
+    {createdRefund && <div className="account-save-message success"><Check size={18}/><span><strong>{createdRefund.status === 'posted' ? 'Refund posted' : 'Draft saved'}</strong>{recordDisplayId('RFD', createdRefund.id, createdRefund.refund_date || createdRefund.created_at, createdRefund.branch_id)} · {money(createdRefund.amount, createdRefund.currency || 'PHP')}</span><button type="button" onClick={() => setCreatedRefund(null)}>Dismiss</button></div>}
 
     <section className="transfer-layout">
       <form className="panel transfer-form" onSubmit={submitRefund}>
@@ -1584,7 +1627,7 @@ function CustomerRefundListPage({ onNewRefund }) {
         const method = refund.payment_method;
         const account = refund.financial_account || refund.account;
         const externalDestination = [refund.destination_institution, refund.destination_account_name, refund.masked_destination_account, refund.payout_reference ? `Ref: ${refund.payout_reference}` : null].filter(Boolean).join(' · ');
-        return <div className="refund-history-row" key={refund.id}><span><strong>{refund.reference || refund.number || `Refund ${refund.id}`}</strong><small>{refund.recipient_name || originalPayment?.customer?.name || originalPayment?.counterparty?.name || 'Customer recipient'}</small><small>{externalDestination || refund.reason || 'Cash recipient'}</small></span><span><strong>{originalPayment?.number || originalPayment?.reference || `#${refund.original_payment_id || '—'}`}</strong><small>{originalPayment?.customer?.name || originalPayment?.counterparty?.name || 'Customer payment'}</small></span><span>{humanize(refund.payout_method || method?.type || '—')}<small>{Number(refund.transaction_fee || 0) > 0 ? `${money(refund.transaction_fee, refund.currency || 'PHP')} fee` : 'No fee'}</small></span><span><strong>{account?.name || '—'}</strong><small>{account?.account_number_masked || account?.masked_account_number || ''}</small></span><span>{calendarDate(refund.refund_date || refund.created_at)}</span><span><em className={`history-status ${status}`}>{status === 'voided' ? 'Void' : humanize(status)}</em></span><span><strong>{money(refund.amount, refund.currency || 'PHP')}</strong><small>{Number(refund.transaction_fee || 0) > 0 ? `${money(Number(refund.amount || 0) + Number(refund.transaction_fee || 0), refund.currency || 'PHP')} released` : ''}</small></span><span className="refund-history-actions">{status === 'draft' && <button type="button" onClick={() => openAction('post', refund)}>Post</button>}{status === 'posted' && <button type="button" className="void-link" onClick={() => openAction('void', refund)}>Void</button>}{!['draft', 'posted'].includes(status) && <small>—</small>}</span></div>;
+        return <div className="refund-history-row" key={refund.id}><span><strong>{recordDisplayId('RFD', refund.id, refund.refund_date || refund.created_at, refund.branch_id || refund.branch?.id)}</strong><small>{refund.recipient_name || originalPayment?.customer?.name || originalPayment?.counterparty?.name || 'Customer recipient'}</small><small>{externalDestination || refund.reason || 'Cash recipient'}</small></span><span><strong>{originalPayment?.record_code || (originalPayment?.id ? recordDisplayId('PAY', originalPayment.id, originalPayment.payment_date || originalPayment.created_at, originalPayment.branch_id || originalPayment.branch?.id) : `PAY-${refund.original_payment_id || 'NA'}-NODATE`)}</strong><small>{originalPayment?.customer?.name || originalPayment?.counterparty?.name || 'Customer payment'}</small></span><span>{humanize(refund.payout_method || method?.type || '—')}<small>{Number(refund.transaction_fee || 0) > 0 ? `${money(refund.transaction_fee, refund.currency || 'PHP')} fee` : 'No fee'}</small></span><span><strong>{account?.name || '—'}</strong><small>{account?.account_number_masked || account?.masked_account_number || ''}</small></span><span>{calendarDate(refund.refund_date || refund.created_at)}</span><span><em className={`history-status ${status}`}>{status === 'voided' ? 'Void' : humanize(status)}</em></span><span><strong>{money(refund.amount, refund.currency || 'PHP')}</strong><small>{Number(refund.transaction_fee || 0) > 0 ? `${money(Number(refund.amount || 0) + Number(refund.transaction_fee || 0), refund.currency || 'PHP')} released` : ''}</small></span><span className="refund-history-actions">{status === 'draft' && <button type="button" onClick={() => openAction('post', refund)}>Post</button>}{status === 'posted' && <button type="button" className="void-link" onClick={() => openAction('void', refund)}>Void</button>}{!['draft', 'posted'].includes(status) && <small>—</small>}</span></div>;
       })}</div>}
       {!loading && !error && lastPage > 1 && <div className="transfer-pagination"><button type="button" className="secondary-button" onClick={() => setPage(current => Math.max(1, current - 1))} disabled={page === 1}><ArrowLeft size={15}/>Previous</button><span>Page {page} of {lastPage}</span><button type="button" className="secondary-button" onClick={() => setPage(current => Math.min(lastPage, current + 1))} disabled={page === lastPage}>Next<ChevronRight size={15}/></button></div>}
     </section>
@@ -1714,25 +1757,25 @@ function TransferHistoryPage({ onNewTransfer }) {
       {!loading && !error && transfers.length > 0 && <div className="transfer-history-table"><div className="transfer-history-row transfer-history-head"><span>Transfer</span><span>Method</span><span>From</span><span>To</span><span>Date</span><span>Status</span><span>Amount</span><span>Details</span><span>Actions</span></div>{transfers.map(transfer => {
         const external = transfer.destination_type === 'external';
         const status = String(transfer.status || 'draft').toLowerCase();
-        return <div className={`transfer-history-row ${status === 'voided' ? 'voided-transfer-row' : ''}`} key={transfer.id}><span><strong>{transfer.reference || transfer.number}</strong><small>{external ? 'External' : 'Internal'} · {transfer.number}</small></span><span>{humanize(transfer.transfer_method || 'online')}</span><span>{transfer.source_account?.name || '—'}</span><span><strong>{external ? transfer.recipient_name : transfer.destination_account?.name || '—'}</strong>{external && <small>{transfer.external_institution_name || transfer.masked_external_account_number || 'External recipient'}</small>}</span><span>{calendarDate(transfer.transfer_date)}</span><span><em className={`history-status ${status}`}>{status === 'voided' ? 'Voided' : humanize(status)}</em></span><span><strong>{money(transfer.amount, transfer.currency || 'PHP')}</strong></span><span><small>{status === 'voided' ? `Reason: ${transfer.void_reason || 'Not provided'}` : transfer.memo || '—'}</small>{status === 'voided' && transfer.voided_at && <small>Reversed {calendarDate(transfer.voided_at)}</small>}</span><span className="transfer-history-actions">{status === 'posted' ? <button type="button" className="void-link" onClick={() => openVoidTransfer(transfer)}><RotateCcw size={13}/>Void</button> : <small>—</small>}</span></div>;
+        return <div className={`transfer-history-row ${status === 'voided' ? 'voided-transfer-row' : ''}`} key={transfer.id}><span><strong>{recordDisplayId('TRF', transfer.id, transfer.transfer_date || transfer.created_at, [transfer.source_account?.owner_branch_id || transfer.source_account?.owner_branch?.id, transfer.destination_account?.owner_branch_id || transfer.destination_account?.owner_branch?.id])}</strong><small>{external ? 'External transfer' : 'Internal transfer'}</small></span><span>{humanize(transfer.transfer_method || 'online')}</span><span>{transfer.source_account?.name || '—'}</span><span><strong>{external ? transfer.recipient_name : transfer.destination_account?.name || '—'}</strong>{external && <small>{transfer.external_institution_name || transfer.masked_external_account_number || 'External recipient'}</small>}</span><span>{calendarDate(transfer.transfer_date)}</span><span><em className={`history-status ${status}`}>{status === 'voided' ? 'Voided' : humanize(status)}</em></span><span><strong>{money(transfer.amount, transfer.currency || 'PHP')}</strong></span><span><small>{status === 'voided' ? `Reason: ${transfer.void_reason || 'Not provided'}` : transfer.memo || '—'}</small>{status === 'voided' && transfer.voided_at && <small>Reversed {calendarDate(transfer.voided_at)}</small>}</span><span className="transfer-history-actions">{status === 'posted' ? <button type="button" className="void-link" onClick={() => openVoidTransfer(transfer)}><RotateCcw size={13}/>Void</button> : <small>—</small>}</span></div>;
       })}</div>}
       {!loading && !error && lastPage > 1 && <div className="transfer-pagination"><button type="button" className="secondary-button" onClick={() => setPage(current => Math.max(1, current - 1))} disabled={page === 1}><ArrowLeft size={15}/>Previous</button><span>Page {page} of {lastPage}</span><button type="button" className="secondary-button" onClick={() => setPage(current => Math.min(lastPage, current + 1))} disabled={page === lastPage}>Next<ChevronRight size={15}/></button></div>}
     </section>
-    {voidTarget && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && closeVoidTransfer()}><form className="modal confirmation-modal transfer-void-modal" onSubmit={submitVoidTransfer}><div className="modal-head"><div><p className="eyebrow">VOID MONEY TRANSFER</p><h2>Reverse this transfer?</h2></div><button type="button" className="icon-button" onClick={closeVoidTransfer} disabled={voiding}><X size={19}/></button></div><p className="modal-intro">This keeps the original transfer for audit and posts a reversing journal entry to restore the affected balances.</p><div className="payment-confirm-summary"><div><span>Transfer</span><strong>{voidTarget.reference || voidTarget.number}</strong></div><div><span>Amount</span><strong>{money(voidTarget.amount, voidTarget.currency || 'PHP')}</strong></div><div><span>From</span><strong>{voidTarget.source_account?.name || '—'}</strong></div><div><span>To</span><strong>{voidTarget.destination_type === 'external' ? voidTarget.recipient_name : voidTarget.destination_account?.name || '—'}</strong></div></div><label className="void-reason-field">Reason<textarea rows="3" maxLength="255" value={voidReason} onChange={event => setVoidReason(event.target.value)} placeholder="Example: Wrong destination account or duplicate transfer" required/></label>{voidError && <div className="portal-login-error" role="alert"><CircleHelp size={16}/><span>{voidError}</span></div>}<div className="modal-actions"><button type="button" className="text-button" onClick={closeVoidTransfer} disabled={voiding}>Cancel</button><button type="submit" className="primary-button danger-button" disabled={voiding || !voidReason.trim()}>{voiding ? <><RefreshCw className="spin" size={15}/>Voiding…</> : <><RotateCcw size={15}/>Void transfer</>}</button></div></form></div>}
-    {voidResult && <div className="modal-backdrop transfer-success-backdrop" role="dialog" aria-modal="true" aria-label="Transfer voided"><div className="modal transfer-success-modal transfer-void-success"><div className="success-icon"><Check size={28}/></div><p className="eyebrow">TRANSFER VOIDED</p><h2>{money(voidResult.amount, voidResult.currency || 'PHP')}</h2><span className="transfer-success-number">{voidResult.number}</span><p>The reversal was posted successfully. The original record remains in history and the affected account balances were restored.</p><button type="button" className="primary-button wide" onClick={() => setVoidResult(null)}>Done</button></div></div>}
+    {voidTarget && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && closeVoidTransfer()}><form className="modal confirmation-modal transfer-void-modal" onSubmit={submitVoidTransfer}><div className="modal-head"><div><p className="eyebrow">VOID MONEY TRANSFER</p><h2>Reverse this transfer?</h2></div><button type="button" className="icon-button" onClick={closeVoidTransfer} disabled={voiding}><X size={19}/></button></div><p className="modal-intro">This keeps the original transfer for audit and posts a reversing journal entry to restore the affected balances.</p><div className="payment-confirm-summary"><div><span>Transfer</span><strong>{recordDisplayId('TRF', voidTarget.id, voidTarget.transfer_date || voidTarget.created_at)}</strong></div><div><span>Amount</span><strong>{money(voidTarget.amount, voidTarget.currency || 'PHP')}</strong></div><div><span>From</span><strong>{voidTarget.source_account?.name || '—'}</strong></div><div><span>To</span><strong>{voidTarget.destination_type === 'external' ? voidTarget.recipient_name : voidTarget.destination_account?.name || '—'}</strong></div></div><label className="void-reason-field">Reason<textarea rows="3" maxLength="255" value={voidReason} onChange={event => setVoidReason(event.target.value)} placeholder="Example: Wrong destination account or duplicate transfer" required/></label>{voidError && <div className="portal-login-error" role="alert"><CircleHelp size={16}/><span>{voidError}</span></div>}<div className="modal-actions"><button type="button" className="text-button" onClick={closeVoidTransfer} disabled={voiding}>Cancel</button><button type="submit" className="primary-button danger-button" disabled={voiding || !voidReason.trim()}>{voiding ? <><RefreshCw className="spin" size={15}/>Voiding…</> : <><RotateCcw size={15}/>Void transfer</>}</button></div></form></div>}
+    {voidResult && <div className="modal-backdrop transfer-success-backdrop" role="dialog" aria-modal="true" aria-label="Transfer voided"><div className="modal transfer-success-modal transfer-void-success"><div className="success-icon"><Check size={28}/></div><p className="eyebrow">TRANSFER VOIDED</p><h2>{money(voidResult.amount, voidResult.currency || 'PHP')}</h2><span className="transfer-success-number">{recordDisplayId('TRF', voidResult.id, voidResult.transfer_date || voidResult.created_at)}</span><p>The reversal was posted successfully. The original record remains in history and the affected account balances were restored.</p><button type="button" className="primary-button wide" onClick={() => setVoidResult(null)}>Done</button></div></div>}
   </main>;
 }
 
 function GeneralLedgerPage() {
-  return <LiveRecordsPage eyebrow="ACCOUNTING" title="General ledger" description="Review posted journal entries and their source transactions." Icon={BookOpen} columns={['Journal', 'Type', 'Description', 'Entry date', 'Lines', 'Debit total']} loadRecords={loadJournals} emptyMessage="Posted journal entries will appear here." rowValues={journal => [journal.number || journal.reference || `Journal ${journal.id}`, humanize(journal.kind || 'journal entry'), journal.description, journal.entry_date, (journal.lines || []).length, money((journal.lines || []).reduce((sum, line) => sum + Number(line.debit || 0), 0), journal.currency || 'PHP')]}/>;
+  return <LiveRecordsPage eyebrow="ACCOUNTING" title="General ledger" description="Review posted journal entries and their source transactions." Icon={BookOpen} columns={['Journal', 'Type', 'Description', 'Entry date', 'Lines', 'Debit total']} loadRecords={loadJournals} emptyMessage="Posted journal entries will appear here." rowValues={journal => [recordDisplayId('JRN', journal.id, journal.entry_date || journal.created_at), humanize(journal.kind || 'journal entry'), journal.description, journal.entry_date, (journal.lines || []).length, money((journal.lines || []).reduce((sum, line) => sum + Number(line.debit || 0), 0), journal.currency || 'PHP')]}/>;
 }
 
 function InterbranchPage() {
-  return <LiveRecordsPage eyebrow="ACCOUNTING" title="Interbranch" description="Monitor orders and settlements moving between business branches." Icon={Building2} columns={['Order', 'Source branch', 'Destination branch', 'Date', 'Status', 'Amount']} loadRecords={loadInterbranchOrders} emptyMessage="Interbranch orders will appear here after they are created." rowValues={order => [order.number || order.reference || `Order ${order.id}`, order.source_branch?.name, order.destination_branch?.name, order.order_date, humanize(order.status || 'draft'), money(order.total_amount ?? order.amount, order.currency || 'PHP')]}/>;
+  return <LiveRecordsPage eyebrow="ACCOUNTING" title="Interbranch" description="Monitor orders and settlements moving between business branches." Icon={Building2} columns={['Order', 'Source branch', 'Destination branch', 'Date', 'Status', 'Amount']} loadRecords={loadInterbranchOrders} emptyMessage="Interbranch orders will appear here after they are created." rowValues={order => [recordDisplayId('IBO', order.id, order.order_date || order.created_at, [order.source_branch_id || order.source_branch?.id, order.destination_branch_id || order.destination_branch?.id]), order.source_branch?.name, order.destination_branch?.name, order.order_date, humanize(order.status || 'draft'), money(order.total_amount ?? order.amount, order.currency || 'PHP')]}/>;
 }
 
 function UpcomingDuesPage() {
-  return <LiveRecordsPage eyebrow="MONEY" title="Upcoming dues" description="Review unpaid obligations and their nearest payment deadlines." Icon={CalendarDays} columns={['Obligation', 'Account or vendor', 'Type', 'Due date', 'Status', 'Amount due']} loadRecords={loadUpcomingDues} emptyMessage="Upcoming card, supplier, and operating obligations will appear here." rowValues={obligation => [obligation.number || obligation.reference || `Obligation ${obligation.id}`, obligation.financial_account?.name || obligation.vendor?.name || obligation.counterparty?.name, humanize(obligation.type || 'obligation'), obligation.due_date, humanize(obligation.status || 'open'), money(obligation.balance_due ?? obligation.outstanding_amount ?? obligation.amount, obligation.currency || 'PHP')]}/>;
+  return <LiveRecordsPage eyebrow="MONEY" title="Upcoming dues" description="Review unpaid obligations and their nearest payment deadlines." Icon={CalendarDays} columns={['Obligation', 'Account or vendor', 'Type', 'Due date', 'Status', 'Amount due']} loadRecords={loadUpcomingDues} emptyMessage="Upcoming card, supplier, and operating obligations will appear here." rowValues={obligation => [recordDisplayId('OBL', obligation.id, obligation.statement_date || obligation.created_at || obligation.due_date, obligation.branch_id || obligation.branch?.id), obligation.financial_account?.name || obligation.vendor?.name || obligation.counterparty?.name, humanize(obligation.type || 'obligation'), obligation.due_date, humanize(obligation.status || 'open'), money(obligation.balance_due ?? obligation.outstanding_amount ?? obligation.amount, obligation.currency || 'PHP')]}/>;
 }
 
 function ReconciliationPage() {
@@ -1778,7 +1821,8 @@ function getAccountHolderName(value = {}) {
 }
 
 function normalizeAccount(account) {
-  const rawType = account.type || account.kind || account.account_type || account.category || 'Account';
+  const rawType = account.kind || account.type || account.account_type || account.category || 'Account';
+  const normalizedKind = String(account.kind || account.account_type || rawType).trim().toLowerCase().replace(/[\s-]+/g, '_');
   const type = String(rawType).replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase());
   const name = account.name || account.account_name || account.display_name || `Account ${account.id}`;
   const accountNumber = account.account_number_masked
@@ -1796,6 +1840,7 @@ function normalizeAccount(account) {
     ...account,
     id: account.id,
     name,
+    kind: normalizedKind,
     holderName: getAccountHolderName(account),
     accountNumber,
     type,
@@ -1803,13 +1848,14 @@ function normalizeAccount(account) {
     balance: currentBalance,
     currentBalance,
     availableBalance,
+    availableMoneyBalance: Number(account.available_money_balance ?? (normalizedKind === 'checking_account' && currentBalance < 0 ? 0 : currentBalance)),
     creditLimit: account.credit_limit == null ? null : Number(account.credit_limit),
     outstandingBalance: Number(account.outstanding_balance ?? currentBalance),
     availableCredit: isCredit ? availableBalance : null,
     balanceUpdatedAt: account.balance_updated_at || null,
     mask: account.masked_number || account.account_number_masked || account.mask || account.reference || 'Account details',
     initials: (account.initials || name.split(/\s+/).map(part => part[0]).join('').slice(0, 2)).toUpperCase(),
-    color: account.color || (isCredit ? '#872f42' : '#234a3b'),
+    color: account.color || (isCredit ? '#872f42' : '#4c2134'),
   };
 }
 
@@ -2087,7 +2133,7 @@ function AccountsPage({ onSelectAccount, onAddAccount }) {
     return () => { current = false; };
   }, [authVersion, accountFilter, userAccountFilter]);
 
-  const savingsTotal = accounts.filter(account => !account.isCredit).reduce((sum, account) => sum + account.balance, 0);
+  const savingsTotal = accounts.filter(account => !account.isCredit).reduce((sum, account) => sum + account.availableMoneyBalance, 0);
   const creditLimitTotal = accounts.filter(account => account.isCredit).reduce((sum, account) => sum + (account.creditLimit || 0), 0);
   const sortedAccounts = [...accounts].sort((left, right) => right.currentBalance - left.currentBalance
     || left.name.localeCompare(right.name, 'en', { sensitivity: 'base' }));
@@ -2706,6 +2752,31 @@ function calendarDate(value, fallback = '—') {
   return date.toLocaleDateString('en-PH', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+function recordDisplayId(type, recordId, dateValue, branchIds = []) {
+  const id = recordId ?? 'NA';
+  const compactDate = String(dateValue || '').slice(0, 10).replace(/\D/g, '');
+  const branches = [...new Set((Array.isArray(branchIds) ? branchIds : [branchIds]).filter(value => value != null && value !== '').map(String))];
+  const branchSuffix = branches.map(branchId => `B${branchId}`).join('-');
+  return `${String(type || 'ID').toUpperCase()}-${id}-${compactDate.length === 8 ? compactDate : 'NODATE'}${branchSuffix ? `-${branchSuffix}` : ''}`;
+}
+
+function accountBranchId(record = {}) {
+  const account = record.financial_account || record.financialAccount || record.account || {};
+  return record.branch_id
+    ?? record.owner_branch_id
+    ?? record.owner_branch?.id
+    ?? record.ownerBranch?.id
+    ?? account.branch_id
+    ?? account.owner_branch_id
+    ?? account.owner_branch?.id
+    ?? account.ownerBranch?.id
+    ?? record.accessible_branches?.[0]?.id
+    ?? record.accessibleBranches?.[0]?.id
+    ?? account.accessible_branches?.[0]?.id
+    ?? account.accessibleBranches?.[0]?.id
+    ?? null;
+}
+
 function creditCardIdentity(card = {}, institutions = []) {
   const account = card.financial_account || card.financialAccount || card.account || {};
   const institution = card.financial_institution || card.financialInstitution || card.institution || account.financial_institution || account.financialInstitution || account.institution || {};
@@ -2898,7 +2969,7 @@ function CreditCardTransactionPage() {
     <AppLink href={pagePath('credit-cards')} className="back-button"><ArrowLeft size={16}/>Credit cards</AppLink>
     <div className="title-row"><div><p className="eyebrow">CREDIT CARDS</p><h1>Add credit card transaction</h1><p>Record a card purchase after the selected card has enough available balance.</p></div><span className="edit-status-pill active">Balance checked before posting</span></div>
     {error && <div className="account-save-message error"><CircleHelp size={18}/><span><strong>Transaction needs attention</strong>{error}</span><button type="button" onClick={() => setError('')}>Dismiss</button></div>}
-    {createdTransaction && <div className="account-save-message success"><Check size={18}/><span><strong>Credit card transaction posted</strong>{createdTransaction.number || 'The transaction'} · {money(createdTransaction.amount, createdTransaction.currency || selectedCard?.currency || 'PHP')}</span><button type="button" onClick={() => setCreatedTransaction(null)}>Dismiss</button></div>}
+    {createdTransaction && <div className="account-save-message success"><Check size={18}/><span><strong>Credit card transaction posted</strong>{recordDisplayId('CC', createdTransaction.id, createdTransaction.payment_date || createdTransaction.created_at, createdTransaction.branch_id || selectedCard?.owner_branch_id || selectedCard?.owner_branch?.id)} · {money(createdTransaction.amount, createdTransaction.currency || selectedCard?.currency || 'PHP')}</span><button type="button" onClick={() => setCreatedTransaction(null)}>Dismiss</button></div>}
 
     <section className="credit-transaction-layout">
       <form className="panel credit-transaction-form" onSubmit={submitTransaction}>
@@ -3010,11 +3081,11 @@ function CreditCardPaidTransactionsPage() {
       {loading && !payload && <div className="transaction-state"><RefreshCw className="spin" size={21}/><strong>Loading paid transactions…</strong></div>}
       {!loading && error && <div className="transaction-state error-state"><CircleHelp size={22}/><strong>Unable to load paid transactions</strong><span>{error}</span></div>}
       {!error && payload && records.length === 0 && <div className="transaction-state"><CheckCircle2 size={22}/><strong>No credit-card payment records found</strong><span>Try another credit card, holder, status, bank, or date range.</span></div>}
-      {!error && records.length > 0 && <div className="credit-paid-table"><div className="credit-paid-row head"><span>Payment / reference</span><span>Credit card</span><span>Card holder</span><span>Bank</span><span>Paid from</span><span>Date / status</span><span>Settlement / expense</span><span>Amount</span><span>Action</span></div>{records.map(payment => { const card = payment.offset_account?.financial_account || {}; const source = payment.lines?.[0] || {}; const details = settlementDetails(payment); const isVoided = payment.status === 'voided'; const expenseNames = [...new Set(details.expenses.map(expense => expense.expense_item?.name || 'Card expense'))].join(', '); const expenseNotes = [...new Set(details.expenses.map(expense => expense.description).filter(Boolean))].join(' · '); return <div className={`credit-paid-row ${isVoided ? 'voided-card-payment' : ''}`} key={payment.id}><span><strong>{payment.number}</strong><small>{source.reference || payment.memo || 'Card balance deposit'}</small>{isVoided && payment.void_reason && <small title={payment.void_reason}>Reason: {payment.void_reason}</small>}</span><span><strong>{card.name || 'Credit card'}</strong><small>{card.masked_account_number || 'No account number'}</small></span><span><strong>{card.user_account?.name || 'No holder'}</strong><small>{card.user_account?.code || 'Unassigned'}</small></span><span><strong>{card.institution?.name || 'No institution'}</strong><small>{card.institution?.code || '—'}</small></span><span><strong>{source.financial_account?.name || 'Funding account'}</strong><small>{source.payment_method?.name || source.financial_account?.institution?.name || '—'}</small></span><span><strong>{calendarDate(payment.payment_date)}</strong><small className={`credit-paid-status ${isVoided ? 'voided' : 'posted'}`}>{isVoided ? 'Voided' : 'Posted'}</small></span><span className={details.expenses.length ? 'credit-paid-expense has-expense' : 'credit-paid-expense'}><strong>{details.applied > 0 ? `${money(details.applied, payment.currency)} ${isVoided ? 'reversed' : 'applied'}` : 'Not yet applied'}</strong>{details.expenses.length > 0 ? <><small>{money(details.expenseTotal, payment.currency)} expense · {expenseNames}</small>{expenseNotes && <small title={expenseNotes}>{expenseNotes}</small>}</> : <small>No linked expense</small>}</span><span className="amount"><strong>{money(payment.amount, payment.currency)}</strong><small>{isVoided ? 'Reversed' : 'Paid'}</small></span><span className="credit-paid-actions">{isVoided ? <small>Already voided</small> : <button type="button" onClick={() => openVoid(payment)}><RotateCcw size={13}/>Void</button>}</span></div>; })}</div>}
+      {!error && records.length > 0 && <div className="credit-paid-table"><div className="credit-paid-row head"><span>Payment / reference</span><span>Credit card</span><span>Card holder</span><span>Bank</span><span>Paid from</span><span>Date / status</span><span>Settlement / expense</span><span>Amount</span><span>Action</span></div>{records.map(payment => { const card = payment.offset_account?.financial_account || {}; const source = payment.lines?.[0] || {}; const details = settlementDetails(payment); const isVoided = payment.status === 'voided'; const expenseNames = [...new Set(details.expenses.map(expense => expense.expense_item?.name || 'Card expense'))].join(', '); const expenseNotes = [...new Set(details.expenses.map(expense => expense.description).filter(Boolean))].join(' · '); return <div className={`credit-paid-row ${isVoided ? 'voided-card-payment' : ''}`} key={payment.id}><span><strong>{payment.record_code || recordDisplayId('PAY', payment.id, payment.payment_date || payment.created_at, payment.branch_id || payment.branch?.id)}</strong><small>{source.reference || payment.memo || 'Card balance deposit'}</small>{isVoided && payment.void_reason && <small title={payment.void_reason}>Reason: {payment.void_reason}</small>}</span><span><strong>{card.name || 'Credit card'}</strong><small>{card.masked_account_number || 'No account number'}</small></span><span><strong>{card.user_account?.name || 'No holder'}</strong><small>{card.user_account?.code || 'Unassigned'}</small></span><span><strong>{card.institution?.name || 'No institution'}</strong><small>{card.institution?.code || '—'}</small></span><span><strong>{source.financial_account?.name || 'Funding account'}</strong><small>{source.payment_method?.name || source.financial_account?.institution?.name || '—'}</small></span><span><strong>{calendarDate(payment.payment_date)}</strong><small className={`credit-paid-status ${isVoided ? 'voided' : 'posted'}`}>{isVoided ? 'Voided' : 'Posted'}</small></span><span className={details.expenses.length ? 'credit-paid-expense has-expense' : 'credit-paid-expense'}><strong>{details.applied > 0 ? `${money(details.applied, payment.currency)} ${isVoided ? 'reversed' : 'applied'}` : 'Not yet applied'}</strong>{details.expenses.length > 0 ? <><small>{money(details.expenseTotal, payment.currency)} expense · {expenseNames}</small>{expenseNotes && <small title={expenseNotes}>{expenseNotes}</small>}</> : <small>No linked expense</small>}</span><span className="amount"><strong>{money(payment.amount, payment.currency)}</strong><small>{isVoided ? 'Reversed' : 'Paid'}</small></span><span className="credit-paid-actions">{isVoided ? <small>Already voided</small> : <button type="button" onClick={() => openVoid(payment)}><RotateCcw size={13}/>Void</button>}</span></div>; })}</div>}
       {!error && lastPage > 1 && <div className="credit-paid-pagination"><button className="secondary-button" disabled={currentPage <= 1 || loading} onClick={() => setPage(value => Math.max(1, value - 1))}>Previous</button><span>Page {currentPage} of {lastPage}</span><button className="secondary-button" disabled={currentPage >= lastPage || loading} onClick={() => setPage(value => Math.min(lastPage, value + 1))}>Next</button></div>}
     </section>
     {voidTarget && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && closeVoid()}><form className="modal confirmation-modal credit-payment-void-modal" onSubmit={submitVoid}><div className="modal-head"><div><p className="eyebrow">VOID CREDIT CARD PAYMENT</p><h2>Reverse this card payment?</h2></div><button type="button" className="icon-button" onClick={closeVoid} disabled={voiding}><X size={19}/></button></div><p className="modal-intro">The original payment stays in history. A reversing entry restores the funding and card balances, and any settled statement amount becomes due again.</p><div className="payment-confirm-summary"><div><span>Payment</span><strong>{voidTarget.number}</strong></div><div><span>Amount</span><strong>{money(voidTarget.amount, voidTarget.currency || 'PHP')}</strong></div><div><span>Credit card</span><strong>{voidTarget.offset_account?.financial_account?.name || 'Credit card'}</strong></div><div><span>Paid from</span><strong>{voidTarget.lines?.[0]?.financial_account?.name || 'Funding account'}</strong></div></div><label className="void-reason-field">Reason<textarea rows="3" maxLength="255" value={voidReason} onChange={event => setVoidReason(event.target.value)} placeholder="Example: Duplicate deposit or wrong credit card" required/></label>{voidError && <div className="portal-login-error" role="alert"><CircleHelp size={16}/><span>{voidError}</span></div>}<div className="modal-actions"><button type="button" className="text-button" onClick={closeVoid} disabled={voiding}>Cancel</button><button type="submit" className="primary-button danger-button" disabled={voiding || !voidReason.trim()}>{voiding ? <><RefreshCw className="spin" size={15}/>Voiding…</> : <><RotateCcw size={15}/>Void payment</>}</button></div></form></div>}
-    {voidResult && <div className="modal-backdrop transfer-success-backdrop" role="dialog" aria-modal="true" aria-label="Credit-card payment voided"><div className="modal transfer-success-modal transfer-void-success"><div className="success-icon"><Check size={28}/></div><p className="eyebrow">PAYMENT VOIDED</p><h2>{money(voidResult.amount, voidResult.currency || 'PHP')}</h2><span className="transfer-success-number">{voidResult.number}</span><p>The reversing entry was posted and the affected balances were restored. The original payment remains visible for audit.</p><button type="button" className="primary-button wide" onClick={() => setVoidResult(null)}>Done</button></div></div>}
+    {voidResult && <div className="modal-backdrop transfer-success-backdrop" role="dialog" aria-modal="true" aria-label="Credit-card payment voided"><div className="modal transfer-success-modal transfer-void-success"><div className="success-icon"><Check size={28}/></div><p className="eyebrow">PAYMENT VOIDED</p><h2>{money(voidResult.amount, voidResult.currency || 'PHP')}</h2><span className="transfer-success-number">{recordDisplayId('PAY', voidResult.id, voidResult.payment_date || voidResult.created_at)}</span><p>The reversing entry was posted and the affected balances were restored. The original payment remains visible for audit.</p><button type="button" className="primary-button wide" onClick={() => setVoidResult(null)}>Done</button></div></div>}
   </main>;
 }
 
@@ -3218,7 +3289,7 @@ function CreditCardTransactionEditDialog({ card, onClose, onUpdated }) {
 
 function CreditCardsPage({ view = 'list' }) {
   const today = useMemo(() => new Date().toLocaleDateString('en-CA'), []);
-  const [duePeriodMode, setDuePeriodMode] = useState('week');
+  const [duePeriodMode, setDuePeriodMode] = useState('month');
   const [dueWeekAnchor, setDueWeekAnchor] = useState(today);
   const [dueMonth, setDueMonth] = useState(today.slice(0, 7));
   const [cards, setCards] = useState([]);
@@ -3299,17 +3370,20 @@ function CreditCardsPage({ view = 'list' }) {
     return () => { current = false; };
   }, [settleTarget?.id]);
   const upcomingOnly = view === 'upcoming';
-  const creditDueBounds = duePeriodMode === 'week' ? payableWeekBounds(dueWeekAnchor) : payableMonthBounds(dueMonth);
-  const creditPeriodLabel = duePeriodMode === 'week'
+  const issuesOnly = view === 'issues';
+  const creditDueBounds = duePeriodMode === 'all' ? { start: '2000-01-01', end: '2100-12-31' } : duePeriodMode === 'week' ? payableWeekBounds(dueWeekAnchor) : payableMonthBounds(dueMonth);
+  const creditPeriodLabel = duePeriodMode === 'all' ? 'all unpaid due dates' : duePeriodMode === 'week'
     ? `${calendarDate(creditDueBounds.start)} – ${calendarDate(creditDueBounds.end)}`
     : new Date(`${creditDueBounds.start}T00:00:00`).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' });
   const visibleCards = upcomingOnly
     ? cards.filter(card => {
       const dueDate = normalizePayableDate(card.nearest_payable_due_date ?? card.nearest_due_date);
       const hasAmount = Number(card.amount_due || 0) > 0 || Number(card.nearest_payable_amount ?? card.next_due_amount ?? 0) > 0;
-      return hasAmount && dueDate >= creditDueBounds.start && dueDate <= creditDueBounds.end;
+      return hasAmount && (duePeriodMode === 'all' || (dueDate >= creditDueBounds.start && dueDate <= creditDueBounds.end));
     })
-    : cards;
+    : issuesOnly
+      ? cards.filter(card => card.due_status === 'OVERDUE' || (Number(card.credit_limit || 0) > 0 && Number(card.outstanding_balance || 0) > Number(card.credit_limit || 0)))
+      : cards;
   const selectedInstitution = institutions.find(institution => String(institution.id) === String(institutionId));
   const currencies = [...new Set(visibleCards.map(card => card.currency || 'PHP'))];
   const summaryCurrency = currencies.length === 1 ? currencies[0] : null;
@@ -3377,7 +3451,7 @@ function CreditCardsPage({ view = 'list' }) {
   };
 
   return <main className="content inner-page credit-cards-page">
-    <div className="title-row credit-title-row"><div><p className="eyebrow">MONEY</p><h1>{upcomingOnly ? 'Credit card upcoming dues' : 'Credit card accounts'}</h1><p>{upcomingOnly ? 'Review cards with unpaid balances and upcoming payment deadlines.' : 'Track balances, available credit, and upcoming payment deadlines.'}</p></div><div className="credit-title-actions">{upcomingOnly && <><div className="segmented"><button type="button" className={duePeriodMode === 'week' ? 'active' : ''} onClick={() => setDuePeriodMode('week')}>Week</button><button type="button" className={duePeriodMode === 'month' ? 'active' : ''} onClick={() => setDuePeriodMode('month')}>Month</button></div><label className="credit-as-of"><span>Payable {duePeriodMode}</span>{duePeriodMode === 'week' ? <input type="week" value={payableWeekValue(dueWeekAnchor)} onChange={event => setDueWeekAnchor(payableWeekAnchor(event.target.value, today))}/> : <input type="month" value={dueMonth} onChange={event => setDueMonth(event.target.value || today.slice(0, 7))}/>}</label></>}<button className="secondary-button card-deposit-button" onClick={() => openDeposit('')} disabled={loading || cards.length === 0}><Banknote size={17}/>Deposit balance</button></div></div>
+    <div className="title-row credit-title-row"><div><p className="eyebrow">MONEY</p><h1>{issuesOnly ? 'Credit card issues' : upcomingOnly ? 'Credit card upcoming dues' : 'Credit card list'}</h1><p>{issuesOnly ? 'Review overdue and over-limit credit cards separately from upcoming dues and paid transactions.' : upcomingOnly ? 'Review cards with unpaid balances and upcoming payment deadlines.' : 'Track balances, available credit, and upcoming payment deadlines.'}</p></div><div className="credit-title-actions">{upcomingOnly && <><div className="segmented"><button type="button" className={duePeriodMode === 'week' ? 'active' : ''} onClick={() => setDuePeriodMode('week')}>Week</button><button type="button" className={duePeriodMode === 'month' ? 'active' : ''} onClick={() => setDuePeriodMode('month')}>Month</button><button type="button" className={duePeriodMode === 'all' ? 'active' : ''} onClick={() => { setDuePeriodMode('all'); setDueView('list'); }}>All</button></div>{duePeriodMode !== 'all' && <label className="credit-as-of"><span>Payable {duePeriodMode}</span>{duePeriodMode === 'week' ? <input type="week" value={payableWeekValue(dueWeekAnchor)} onChange={event => setDueWeekAnchor(payableWeekAnchor(event.target.value, today))}/> : <input type="month" value={dueMonth} onChange={event => setDueMonth(event.target.value || today.slice(0, 7))}/>}</label>}</>}{issuesOnly && <AppLink href={pagePath('credit-cards', null, { view: 'upcoming' })} className="secondary-button"><CalendarDays size={16}/>View upcoming dues</AppLink>}<button className="secondary-button card-deposit-button" onClick={() => openDeposit('')} disabled={loading || cards.length === 0}><Banknote size={17}/>Deposit balance</button></div></div>
 
     {depositNotice && <div className="account-save-message success"><Check size={18}/><span><strong>Card balance deposited</strong>{depositNotice}</span><button type="button" onClick={() => setDepositNotice('')}>Dismiss</button></div>}
 
@@ -3391,7 +3465,7 @@ function CreditCardsPage({ view = 'list' }) {
 
     <section className="panel credit-list-panel">
       <div className="credit-list-toolbar">
-        <div><strong>{upcomingOnly ? 'Cards with upcoming dues' : 'All credit card accounts'}</strong><small>{visibleCards.length} card{visibleCards.length === 1 ? '' : 's'} {upcomingOnly ? `within ${creditPeriodLabel}` : `as of ${calendarDate(asOf)}`}</small></div>
+        <div><strong>{issuesOnly ? 'Cards needing attention' : upcomingOnly ? 'Cards with upcoming dues' : 'All credit card accounts'}</strong><small>{visibleCards.length} card{visibleCards.length === 1 ? '' : 's'} {issuesOnly ? 'overdue or over the credit limit' : upcomingOnly ? `within ${creditPeriodLabel}` : `as of ${calendarDate(asOf)}`}</small></div>
         <div className="credit-list-filters">
           <select value={institutionId} onChange={event => setInstitutionId(event.target.value)} aria-label="Financial institution">
             <option value="">All institutions</option>
@@ -3399,13 +3473,13 @@ function CreditCardsPage({ view = 'list' }) {
           </select>
           {!upcomingOnly && <label className="credit-as-of"><span>As of</span><input type="date" value={asOf} onChange={event => setAsOf(event.target.value)}/></label>}
           <button className="icon-button" onClick={() => setRefreshVersion(version => version + 1)} disabled={loading} aria-label="Refresh credit cards"><RefreshCw className={loading ? 'spin' : ''} size={17}/></button>
-          {upcomingOnly && <DueViewToggle value={dueView} onChange={setDueView}/>}
+          {upcomingOnly && duePeriodMode !== 'all' && <DueViewToggle value={dueView} onChange={setDueView}/>}
         </div>
       </div>
 
       {loading && <div className="credit-list-state"><RefreshCw className="spin" size={22}/><strong>Loading credit cards…</strong><span>Checking balances and upcoming due dates.</span></div>}
       {!loading && error && <div className="credit-list-state error-state"><CircleHelp size={24}/><strong>Credit cards could not be loaded</strong><span>{error.status === 401 ? 'Your session is not authorized to view credit cards. Please sign in again or check the API token.' : error.message || 'The credit-card API did not respond.'}</span><button className="secondary-button" onClick={() => setRefreshVersion(version => version + 1)}><RefreshCw size={16}/>Try again</button></div>}
-      {!loading && !error && visibleCards.length === 0 && <div className="credit-list-state"><CreditCard size={25}/><strong>{upcomingOnly ? 'No upcoming credit card dues' : 'No credit cards found'}</strong><span>{upcomingOnly ? `No cards have a payable balance as of ${calendarDate(asOf)}.` : institutionId ? `No cards from ${selectedInstitution?.displayName || 'this institution'} are available as of ${calendarDate(asOf)}.` : `No credit cards are available as of ${calendarDate(asOf)}.`}</span>{institutionId && <button className="secondary-button" onClick={() => setInstitutionId('')}>Show all institutions</button>}</div>}
+      {!loading && !error && visibleCards.length === 0 && <div className="credit-list-state"><CreditCard size={25}/><strong>{issuesOnly ? 'No credit card issues' : upcomingOnly ? 'No upcoming credit card dues' : 'No credit cards found'}</strong><span>{issuesOnly ? 'No active cards are overdue or over their credit limit.' : upcomingOnly ? `No cards have a payable balance as of ${calendarDate(asOf)}.` : institutionId ? `No cards from ${selectedInstitution?.displayName || 'this institution'} are available as of ${calendarDate(asOf)}.` : `No credit cards are available as of ${calendarDate(asOf)}.`}</span>{institutionId && <button className="secondary-button" onClick={() => setInstitutionId('')}>Show all institutions</button>}</div>}
 
       {!loading && !error && visibleCards.length > 0 && (!upcomingOnly || dueView === 'list') && <div className="credit-list" role="table" aria-label="Credit cards">
         <div className="credit-list-row credit-list-head" role="row">
@@ -3421,12 +3495,14 @@ function CreditCardsPage({ view = 'list' }) {
           <span aria-hidden="true"/>
         </div>
         {visibleCards.map(card => {
-          const status = card.due_status || 'NO_AMOUNT_DUE';
+          const isOverLimit = Number(card.credit_limit || 0) > 0 && Number(card.outstanding_balance || 0) > Number(card.credit_limit || 0);
+          const status = card.due_status === 'OVERDUE' ? 'OVERDUE' : isOverLimit ? 'OVER_LIMIT' : card.due_status || 'NO_AMOUNT_DUE';
           const identity = creditCardIdentity(card, institutions);
           const utilization = Number(card.credit_limit) > 0 ? Math.min(100, Math.max(0, (Number(card.outstanding_balance || 0) / Number(card.credit_limit)) * 100)) : 0;
           const dayCount = Math.abs(Number(card.days_until_due || 0));
           const dueCopy = status === 'OVERDUE'
             ? `${dayCount} day${dayCount === 1 ? '' : 's'} overdue`
+            : status === 'OVER_LIMIT' ? 'Credit limit exceeded'
             : status === 'DUE_TODAY' ? 'Payment is due today'
             : status === 'NO_AMOUNT_DUE' ? 'Nothing currently due'
             : `${Number(card.days_until_due || 0)} day${Number(card.days_until_due || 0) === 1 ? '' : 's'} remaining`;
@@ -3448,7 +3524,7 @@ function CreditCardsPage({ view = 'list' }) {
             }
           };
           return <AppLink href={pagePath('credit-cards', card.id, { asOf })} className={`credit-list-row status-${status.toLowerCase()}`} key={card.id} role="row" aria-label={`View ${identity.accountName} details`}>
-            <span className="credit-list-identity" role="cell"><i><CreditCard size={17}/></i><span><strong>{identity.accountName}</strong><small>{identity.institutionName} · {identity.accountNumber} · {card.currency || 'PHP'}</small>{card.source_purchase_order_number && <small className="credit-list-source">{card.source_purchase_order_number} · {card.source_branch_name || 'Company-wide'}</small>}</span></span>
+            <span className="credit-list-identity" role="cell"><i><CreditCard size={17}/></i><span><small className="credit-compact-reference">{recordDisplayId('CC', card.id, card.created_at, card.owner_branch_id || card.owner_branch?.id)}</small><strong>{identity.accountName}</strong><small>{identity.institutionName} · {identity.accountNumber} · {card.currency || 'PHP'}</small>{card.source_purchase_order_number && <small className="credit-list-source">{card.source_purchase_order_number} · {card.source_branch_name || 'Company-wide'}</small>}</span></span>
             <span className="credit-list-holder" role="cell"><strong>{identity.accountHolderName}</strong><small>Linked account holder</small></span>
             <span className="credit-list-money" role="cell"><strong>{money(card.outstanding_balance, card.currency)}</strong><small>{utilization.toFixed(0)}% of {money(card.credit_limit, card.currency)} limit</small></span>
             <span className="credit-list-money due" role="cell"><strong>{money(card.amount_due, card.currency)}</strong><small>{(card.unpaid_statements || []).length} open statement{(card.unpaid_statements || []).length === 1 ? '' : 's'}</small></span>
@@ -3558,7 +3634,7 @@ function CreditCardAccountDetailPage({ cardId }) {
           const payments = statement.payments || [];
           const expenses = statement.linked_expenses || [];
           return <div className="checking-transaction-row" key={statement.id}>
-            <span><strong>{statement.number || `Statement ${statement.id}`}</strong><small>{payments.length} payment{payments.length === 1 ? '' : 's'}{expenses.length ? ` · ${expenses.length} linked expense${expenses.length === 1 ? '' : 's'}` : ''}</small></span>
+            <span><strong>{recordDisplayId('CCS', statement.id, statement.statement_date || statement.created_at)}</strong><small>{payments.length} payment{payments.length === 1 ? '' : 's'}{expenses.length ? ` · ${expenses.length} linked expense${expenses.length === 1 ? '' : 's'}` : ''}</small></span>
             <span><strong>{calendarDate(statement.statement_date)}</strong></span>
             <span><strong>{calendarDate(statement.due_date)}</strong><small>{money(statement.balance_due, currency)} remaining</small></span>
             <span className="amount"><strong>{money(statement.total_amount, currency)}</strong></span>
@@ -3746,7 +3822,7 @@ function CreditCardDetailPage({ cardId, onBack, onAdjust }) {
           return <article className="history-statement" key={statement.id}>
             <div className="history-statement-head"><div><span className="history-statement-number">{statement.number}</span><small>{calendarDate(statement.statement_date)} statement · due {calendarDate(statement.due_date)}</small></div><span className={`history-status ${statementStatus}`}>{humanize(statementStatus)}</span></div>
             <div className="history-statement-totals"><span>Total<strong>{money(statement.total_amount, currency)}</strong></span><span>Paid<strong className="green">{money(statement.paid_amount, currency)}</strong></span><span>Minimum due<strong>{money(statement.minimum_due, currency)}</strong></span><span>Balance due<strong className={Number(statement.balance_due || 0) > 0 ? 'red' : ''}>{money(statement.balance_due, currency)}</strong></span></div>
-            <div className="applied-payments"><div className="applied-payments-title"><span>Applied payments</span><small>{payments.length}</small></div>{payments.length === 0 ? <p>No payments applied to this statement.</p> : payments.map((payment, index) => <div className="applied-payment-row" key={payment.id || index}><span className="payment-check"><Check size={13}/></span><span><strong>{payment.number || payment.reference || `Payment ${index + 1}`}</strong><small>{payment.account?.name || payment.financial_account?.name || payment.payment_method?.name || 'Credit card payment'}</small></span><span><strong>{calendarDate(payment.payment_date || payment.date || payment.paid_at)}</strong><small>{humanize(payment.status || 'Applied')}</small></span><strong>{money(payment.amount || payment.applied_amount, currency)}</strong></div>)}</div>
+            <div className="applied-payments"><div className="applied-payments-title"><span>Applied payments</span><small>{payments.length}</small></div>{payments.length === 0 ? <p>No payments applied to this statement.</p> : payments.map((payment, index) => <div className="applied-payment-row" key={payment.id || index}><span className="payment-check"><Check size={13}/></span><span><strong>{recordDisplayId('PAY', payment.id || index + 1, payment.payment_date || payment.date || payment.paid_at || payment.created_at)}</strong><small>{payment.account?.name || payment.financial_account?.name || payment.payment_method?.name || 'Credit card payment'}</small></span><span><strong>{calendarDate(payment.payment_date || payment.date || payment.paid_at)}</strong><small>{humanize(payment.status || 'Applied')}</small></span><strong>{money(payment.amount || payment.applied_amount, currency)}</strong></div>)}</div>
             {linkedExpenses.length > 0 && <div className="linked-card-expenses"><div className="applied-payments-title"><span>Linked expenses</span><small>{linkedExpenses.length}</small></div>{linkedExpenses.map(expense => <AppLink className="linked-card-expense-row" href={pagePath('expenses', null, { view: 'ledger', expense_id: expense.id, search: expense.number })} key={expense.id}><span><ReceiptText size={14}/></span><span><strong>{expense.expense_item?.name || 'Credit card expense'}</strong><small>{expense.expense_category?.name || 'Credit Card Interest and Fees'} · {expense.number}</small></span><span><strong>{calendarDate(expense.expense_date)}</strong><small>View expense details</small></span><strong>{money(expense.amount, expense.currency || currency)}</strong><ChevronRight size={15}/></AppLink>)}</div>}
           </article>;
         })}</div>}
@@ -3762,7 +3838,7 @@ function CreditCardDetailPage({ cardId, onBack, onAdjust }) {
           <label>Payment method<select value={paymentMethodId} onChange={event => { setPaymentMethodId(event.target.value); setFundingAccountId(''); }} required><option value="">Select payment method first</option>{paymentMethods.map(method => <option key={method.id} value={method.id}>{method.name}</option>)}</select></label>
           <label>Pay from<select value={fundingAccountId} onChange={event => setFundingAccountId(event.target.value)} disabled={!paymentMethodId || fundingAccountsLoading} required><option value="">{!paymentMethodId ? 'Choose payment method first' : fundingAccountsLoading ? 'Loading applicable accounts…' : 'Select financial account'}</option>{compatibleFundingAccounts.map(account => {
             const available = Number(account.availableBalance || 0);
-            return <option key={account.id} value={account.id} disabled={available <= 0} style={{ fontWeight: available > 0 ? 700 : 400, color: available > 0 ? '#17251e' : '#9aa39e' }}>{financialAccountOptionLabel(account, { includeBalance: true })}</option>;
+            return <option key={account.id} value={account.id} disabled={available <= 0} style={{ fontWeight: available > 0 ? 700 : 400, color: available > 0 ? '#29131c' : '#9aa39e' }}>{financialAccountOptionLabel(account, { includeBalance: true })}</option>;
           })}</select>{paymentMethodId && !fundingAccountsLoading && compatibleFundingAccounts.length === 0 && <small className="amount-helper">No active financial accounts are available for this method and branch.</small>}</label>
           <label>Payment date<input type="date" value={paymentDate} onChange={event => setPaymentDate(event.target.value)} required/></label>
           <label>Reference <small>Optional</small><input value={reference} onChange={event => setReference(event.target.value)} placeholder="e.g. BANK-SETTLEMENT-1"/></label>
@@ -3773,7 +3849,7 @@ function CreditCardDetailPage({ cardId, onBack, onAdjust }) {
       </aside>
     </section>
     {confirmationOpen && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && !submittingPayment && setConfirmationOpen(false)}><form className="modal credit-payment-confirm" onSubmit={submitCreditCardPayment}><div className="modal-head"><div><p className="eyebrow">CONFIRM CARD PAYMENT</p><h2>Post {money(suggestedAmount, currency)}?</h2></div><button type="button" className="icon-button" onClick={() => setConfirmationOpen(false)} disabled={submittingPayment}><X size={19}/></button></div><p className="modal-intro">This immediately moves funds, posts the journal entry, and updates the card balance.</p><div className="payment-confirm-summary"><div><span>Payment type</span><strong className={paymentMode}>{paymentModeLabels[paymentMode]}</strong></div><div><span>Card</span><strong>{card.name}</strong></div><div><span>Allocation</span><strong>{selectedStatement?.number || 'Oldest unpaid first'}</strong></div><div><span>From</span><strong>{selectedFundingAccount?.name || '—'}</strong></div><div><span>Method</span><strong>{selectedPaymentMethod?.name || '—'}</strong></div><div><span>Payment date</span><strong>{calendarDate(paymentDate)}</strong></div><div><span>Amount due before</span><strong>{money(paymentBasis, currency)}</strong></div></div>{paymentMode === 'overpayment' && <div className="overpayment-notice"><CircleHelp size={16}/><span><strong>{money(suggestedAmount - paymentBasis, currency)} overpayment</strong> will pay the next open statement first; any remainder becomes card credit.</span></div>}<div className="modal-actions"><button type="button" className="text-button" onClick={() => setConfirmationOpen(false)} disabled={submittingPayment}>Go back</button><button type="submit" className="primary-button" disabled={submittingPayment}>{submittingPayment ? <><RefreshCw className="spin" size={15}/>Posting…</> : <><Check size={15}/>Post payment</>}</button></div></form></div>}
-    {paymentResult && <div className="modal-backdrop"><div className="modal payment-success-modal"><div className="success-icon"><Check size={28}/></div><p className="eyebrow">PAYMENT POSTED</p><h2>{money(paymentResult.amount, currency)}</h2><span className={`payment-result-mode ${paymentResult.payment_mode}`}>{paymentModeLabels[paymentResult.payment_mode] || humanize(paymentResult.payment_mode)}</span><p>{paymentResult.payment?.number || 'The payment'} was posted successfully. The card now has {money(paymentResult.amount_due_after, currency)} remaining due.</p><div className="payment-result-breakdown"><span>Selected statement<strong>{money(paymentResult.allocated_amount, currency)}</strong></span><span>Carried forward<strong>{money(paymentResult.carried_forward_amount, currency)}</strong></span><span>Unapplied credit<strong>{money(paymentResult.unapplied_credit_amount, currency)}</strong></span></div><button className="primary-button wide" onClick={() => { setPaymentResult(null); setRefreshVersion(version => version + 1); }}>Done</button></div></div>}
+    {paymentResult && <div className="modal-backdrop"><div className="modal payment-success-modal"><div className="success-icon"><Check size={28}/></div><p className="eyebrow">PAYMENT POSTED</p><h2>{money(paymentResult.amount, currency)}</h2><span className={`payment-result-mode ${paymentResult.payment_mode}`}>{paymentModeLabels[paymentResult.payment_mode] || humanize(paymentResult.payment_mode)}</span><p>{paymentResult.payment?.id ? recordDisplayId('PAY', paymentResult.payment.id, paymentResult.payment.payment_date || paymentResult.payment.created_at) : 'The payment'} was posted successfully. The card now has {money(paymentResult.amount_due_after, currency)} remaining due.</p><div className="payment-result-breakdown"><span>Selected statement<strong>{money(paymentResult.allocated_amount, currency)}</strong></span><span>Carried forward<strong>{money(paymentResult.carried_forward_amount, currency)}</strong></span><span>Unapplied credit<strong>{money(paymentResult.unapplied_credit_amount, currency)}</strong></span></div><button className="primary-button wide" onClick={() => { setPaymentResult(null); setRefreshVersion(version => version + 1); }}>Done</button></div></div>}
   </main>;
 }
 
@@ -4250,7 +4326,6 @@ function LoanPaymentModal({ loan, installment, close, onPaid }) {
   const installmentAmount = scheduledRemaining + Number(installment?.overdue_interest_due || 0);
   const [form, setForm] = useState({
     payment_method_id: '',
-    financial_institution_id: '',
     financial_account_id: '',
     excess_treatment: '',
     payment_date: loanToday(),
@@ -4260,7 +4335,6 @@ function LoanPaymentModal({ loan, installment, close, onPaid }) {
   });
   const [paymentMethods, setPaymentMethods] = useState([]);
   const [excessTreatments, setExcessTreatments] = useState([]);
-  const [financialInstitutions, setFinancialInstitutions] = useState([]);
   const [paymentAccounts, setPaymentAccounts] = useState([]);
   const [methodsLoading, setMethodsLoading] = useState(true);
   const [accountsLoading, setAccountsLoading] = useState(false);
@@ -4292,7 +4366,6 @@ function LoanPaymentModal({ loan, installment, close, onPaid }) {
 
   useEffect(() => {
     if (!form.payment_method_id) {
-      setFinancialInstitutions([]);
       setPaymentAccounts([]);
       return;
     }
@@ -4300,26 +4373,19 @@ function LoanPaymentModal({ loan, installment, close, onPaid }) {
     setAccountsLoading(true);
     setPaymentAccounts([]);
     setError('');
-    accountingApi.loanPaymentAccounts(loan.id, form.payment_method_id, form.financial_institution_id)
+    accountingApi.loanPaymentAccounts(loan.id, form.payment_method_id)
       .then(response => {
         if (!current) return;
         const root = response?.data && !Array.isArray(response.data) ? response.data : response || {};
         const accounts = Array.isArray(root)
           ? root
           : root.accounts || root.financial_accounts || (Array.isArray(response?.data) ? response.data : []);
-        const returnedInstitutions = root.financial_institutions || root.institutions || [];
-        const derivedInstitutions = accounts.map(account => account.financial_institution || account.institution).filter(Boolean);
-        const institutions = [...returnedInstitutions, ...derivedInstitutions].filter((institution, index, list) => institution?.id && list.findIndex(item => String(item?.id) === String(institution.id)) === index);
-        if (!form.financial_institution_id) setFinancialInstitutions(institutions);
         setPaymentAccounts(accounts);
       })
       .catch(requestError => current && setError(loanErrorMessage(requestError, 'Compatible payment accounts could not be loaded.')))
       .finally(() => current && setAccountsLoading(false));
     return () => { current = false; };
-  }, [form.financial_institution_id, form.payment_method_id, loan.id]);
-
-  const requiresInstitution = financialInstitutions.length > 0;
-  const visibleAccounts = requiresInstitution && !form.financial_institution_id ? [] : paymentAccounts;
+  }, [form.payment_method_id, loan.id]);
   const treatmentOptions = excessTreatments.length ? excessTreatments : [
     { value: 'overdue_interest', label: 'Overdue interest' },
     { value: 'overpayment', label: 'Overpayment' },
@@ -4333,7 +4399,7 @@ function LoanPaymentModal({ loan, installment, close, onPaid }) {
   const automaticExpenseCategory = selectedTreatment?.expense_category_name || selectedTreatment?.expense_category?.name || automaticExpense.category_name || automaticExpense.category?.name || 'Loan interest';
   const automaticExpenseItem = selectedTreatment?.expense_item_name || selectedTreatment?.expense_item?.name || automaticExpense.item_name || automaticExpense.item?.name || 'Borrowed-loan overdue interest';
   const automaticChartAccount = selectedTreatment?.chart_account_name || selectedTreatment?.chart_account?.name || automaticExpense.chart_account_name || automaticExpense.chart_account?.name || 'Selected automatically from expense item';
-  const automaticExpenseReference = form.reference || `${loan.number}${installment ? ` · Installment ${installment.installment_number}` : ''}`;
+  const automaticExpenseReference = form.reference || `${recordDisplayId('LOAN', loan.id, loan.start_date || loan.created_at)}${installment ? ` · Installment ${installment.installment_number}` : ''}`;
   const selectedPaymentMethod = paymentMethods.find(method => String(method.id) === String(form.payment_method_id));
   const paymentMethodKey = String(selectedPaymentMethod?.code || selectedPaymentMethod?.slug || selectedPaymentMethod?.type || selectedPaymentMethod?.name || '').toLowerCase();
   const isChequePayment = paymentMethodKey.includes('cheque') || paymentMethodKey.includes('check');
@@ -4345,11 +4411,9 @@ function LoanPaymentModal({ loan, installment, close, onPaid }) {
     });
   };
   const choosePaymentMethod = value => {
-    setFinancialInstitutions([]);
     setPaymentAccounts([]);
-    setForm(current => ({ ...current, payment_method_id: value, financial_institution_id: '', financial_account_id: '' }));
+    setForm(current => ({ ...current, payment_method_id: value, financial_account_id: '' }));
   };
-  const chooseInstitution = value => setForm(current => ({ ...current, financial_institution_id: value, financial_account_id: '' }));
   const submit = async event => {
     event.preventDefault(); setSubmitting(true); setError('');
     if (hasExcess && !form.excess_treatment) {
@@ -4377,7 +4441,7 @@ function LoanPaymentModal({ loan, installment, close, onPaid }) {
 <div>
 <p className="eyebrow">RECORD PAYMENT</p>
 <h2>{loan.direction === 'lent' ? 'Payment received' : 'Payment made'}</h2>
-<p>{loan.number}{installment ? ` · Installment ${installment.installment_number} due ${calendarDate(installment.due_date)}` : ''}</p>
+<p>{recordDisplayId('LOAN', loan.id, loan.start_date || loan.created_at)}{installment ? ` · Installment ${installment.installment_number} due ${calendarDate(installment.due_date)}` : ''}</p>
 </div>
 <button className="icon-button" onClick={close} aria-label="Close">
 <X size={18}/>
@@ -4388,10 +4452,8 @@ function LoanPaymentModal({ loan, installment, close, onPaid }) {
 <div className="loan-form-grid">
 <label className="span-2">Payment method<select value={form.payment_method_id} onChange={event => choosePaymentMethod(event.target.value)} required disabled={methodsLoading}>
 <option value="">{methodsLoading ? 'Loading payment methods…' : 'Select payment method first'}</option>{paymentMethods.map(method => <option key={method.id} value={method.id}>{method.name}</option>)}</select>
-</label>{form.payment_method_id && requiresInstitution && <label className="span-2">Financial institution<select value={form.financial_institution_id} onChange={event => chooseInstitution(event.target.value)} required disabled={accountsLoading}>
-<option value="">Select a financial institution</option>{financialInstitutions.map(institution => <option key={institution.id} value={institution.id}>{institution.name}</option>)}</select>
-</label>}<label className="span-2">Financial account<select value={form.financial_account_id} onChange={event => setForm(current => ({ ...current, financial_account_id: event.target.value }))} required disabled={!form.payment_method_id || accountsLoading || (requiresInstitution && !form.financial_institution_id)}>
-<option value="">{!form.payment_method_id ? 'Choose payment method first' : accountsLoading ? 'Loading compatible accounts…' : requiresInstitution && !form.financial_institution_id ? 'Choose financial institution first' : visibleAccounts.length ? 'Select a financial account' : 'No compatible accounts available'}</option>{visibleAccounts.map(account => <option key={account.id} value={account.id}>{paymentAccountLabel(account)}</option>)}</select>
+</label><label className="span-2">Financial account<select value={form.financial_account_id} onChange={event => setForm(current => ({ ...current, financial_account_id: event.target.value }))} required disabled={!form.payment_method_id || accountsLoading}>
+<option value="">{!form.payment_method_id ? 'Choose payment method first' : accountsLoading ? 'Loading compatible accounts…' : paymentAccounts.length ? 'Select a financial account' : 'No compatible accounts available'}</option>{paymentAccounts.map(account => <option key={account.id} value={account.id}>{paymentAccountLabel(account)}</option>)}</select>
 </label>
 <label>Payment date<input type="date" min={String(loan.start_date || '').slice(0, 10)} value={form.payment_date} onChange={event => setForm(current => ({ ...current, payment_date: event.target.value }))} required/>
 </label>
@@ -4507,7 +4569,7 @@ function LoanDetailPage({ loanId, onBack }) {
 <div>
 <span className="loan-direction-label">{loan.direction === 'lent' ? 'LOAN RECEIVABLE' : 'LOAN PAYABLE'}</span>
 <h1>{loanParty(loan)}</h1>
-<p>{loan.number} · {loanAccount(loan)}</p>
+<p>{recordDisplayId('LOAN', loan.id, loan.start_date || loan.created_at)} · {loanAccount(loan)}</p>
 </div>
 <span className={`loan-state ${loan.status}`}>{humanize(loan.status)}</span>
 <div className="loan-hero-balance">
@@ -4628,7 +4690,7 @@ function LoanDetailPage({ loanId, onBack }) {
 </section>{dueDateEdit && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && !dueDateSaving && setDueDateEdit(null)}><form className="modal confirmation-modal loan-due-date-modal" onSubmit={saveDueDate}><div className="modal-head"><div><p className="eyebrow">EDIT LOAN SCHEDULE</p><h2>Edit installment due date</h2><p>Only the due date will change. Principal and interest remain locked.</p></div><button type="button" className="icon-button" onClick={() => setDueDateEdit(null)} disabled={dueDateSaving}><X size={19}/></button></div><div className="loan-due-date-summary"><span>Installment<strong>#{dueDateEdit.installment_number}</strong></span><span>Current due date<strong>{calendarDate(dueDateEdit.due_date)}</strong></span></div><div className="loan-due-date-fields"><label>New due date <b>*</b><input type="date" value={dueDateEdit.new_due_date} onChange={event => { setDueDateEdit(current => ({ ...current, new_due_date: event.target.value })); setDueDateError(''); }} required/></label><label>Reason <b>*</b><textarea rows="3" maxLength="1000" value={dueDateEdit.reason} onChange={event => { setDueDateEdit(current => ({ ...current, reason: event.target.value })); setDueDateError(''); }} placeholder="Example: Lender approved a revised payment date" required/></label></div>{dueDateError && <div className="payment-form-error card-deposit-error" role="alert"><CircleHelp size={16}/><span>{dueDateError}</span></div>}<div className="modal-actions"><button type="button" className="text-button" onClick={() => setDueDateEdit(null)} disabled={dueDateSaving}>Cancel</button><button type="submit" className="primary-button" disabled={dueDateSaving || !dueDateEdit.new_due_date || !dueDateEdit.reason.trim()}>{dueDateSaving ? <><RefreshCw className="spin" size={15}/>Saving…</> : <><Save size={15}/>Save due date</>}</button></div></form></div>}{paymentInstallment && <LoanPaymentModal loan={loan} installment={paymentInstallment} close={() => setPaymentInstallment(null)} onPaid={() => { setPaymentInstallment(null); setRefreshVersion(value => value + 1); }}/>}</main>;
 }
 
-function LoanListPage({ onSelectLoan, createInitially = false, onExitCreate }) {
+function LoanListPage({ onSelectLoan, createInitially = false, onExitCreate, issuesOnly = false }) {
   const [loans, setLoans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -4646,6 +4708,15 @@ function LoanListPage({ onSelectLoan, createInitially = false, onExitCreate }) {
   const [monthlyDues, setMonthlyDues] = useState({ amount: null, count: 0, overdueCount: 0, error: '' });
   const [createOpen, setCreateOpen] = useState(createInitially);
   const [refreshVersion, setRefreshVersion] = useState(0);
+  useEffect(() => {
+    setCreateOpen(createInitially);
+  }, [createInitially]);
+  useEffect(() => {
+    if (issuesOnly) {
+      setStatus('active');
+      setPage(1);
+    }
+  }, [issuesOnly]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedSearch(search.trim());
@@ -4691,8 +4762,9 @@ function LoanListPage({ onSelectLoan, createInitially = false, onExitCreate }) {
   }, [refreshVersion]);
   useEffect(() => {
     let current = true; setLoading(true); setError('');
-    const params = new URLSearchParams({ direction: 'borrowed', page: String(page), per_page: '15' });
-    if (status !== 'all') params.set('status', status);
+    const params = new URLSearchParams({ direction: 'borrowed', page: String(page), per_page: issuesOnly ? '100' : '15' });
+    const effectiveStatus = issuesOnly ? 'active' : status;
+    if (effectiveStatus !== 'all') params.set('status', effectiveStatus);
     if (debouncedSearch) params.set('search', debouncedSearch);
     if (financialInstitutionId) params.set('financial_institution_id', financialInstitutionId);
     if (userAccountId) params.set('user_account_id', userAccountId);
@@ -4705,7 +4777,7 @@ function LoanListPage({ onSelectLoan, createInitially = false, onExitCreate }) {
         const balanceAmount = Number(loan.balance_amount ?? loan.balance_due ?? loan.balance ?? 0);
         return {
           ...loan,
-          number: loan.number || loan.loan_number,
+          number: recordDisplayId('LOAN', loan.id, loan.start_date || loan.created_at),
           funding_type: loan.funding_type || loan.borrower_type,
           total_interest_amount: interestAmount,
           total_amount: totalLoanAmount,
@@ -4725,37 +4797,36 @@ function LoanListPage({ onSelectLoan, createInitially = false, onExitCreate }) {
       .catch(requestError => current && setError(loanErrorMessage(requestError, 'Loans could not be loaded.')))
       .finally(() => current && setLoading(false));
     return () => { current = false; };
-  }, [status, debouncedSearch, financialInstitutionId, userAccountId, page, refreshVersion]);
-  const visible = [...loans].sort((first, second) => {
+  }, [status, debouncedSearch, financialInstitutionId, userAccountId, page, refreshVersion, issuesOnly]);
+  const visible = loans.filter(loan => !issuesOnly || Number(loan.overdue_interest_balance || 0) > 0 || Number(loan.overdue_installment_count || 0) > 0).sort((first, second) => {
     const firstDue = first.next_due_date ? new Date(`${first.next_due_date}T00:00:00`).getTime() : Number.POSITIVE_INFINITY;
     const secondDue = second.next_due_date ? new Date(`${second.next_due_date}T00:00:00`).getTime() : Number.POSITIVE_INFINITY;
     return firstDue - secondDue || Number(first.id || 0) - Number(second.id || 0);
   });
-  const totalPrincipal = Number(loanTotals.principal_amount ?? loans.reduce((sum, loan) => sum + Number(loan.principal_amount || 0), 0));
-  const totalLoan = Number(loanTotals.total_loan_amount ?? loans.reduce((sum, loan) => sum + Number(loan.total_amount || 0), 0));
-  const totalInterest = Number(loanTotals.interest_amount ?? loans.reduce((sum, loan) => sum + Number(loan.total_interest_amount || 0), 0));
-  const totalBalance = Number(loanTotals.balance_amount ?? loans.reduce((sum, loan) => sum + Number(loan.balance_due || 0), 0));
+  const totalPrincipal = issuesOnly ? visible.reduce((sum, loan) => sum + Number(loan.principal_amount || 0), 0) : Number(loanTotals.principal_amount ?? loans.reduce((sum, loan) => sum + Number(loan.principal_amount || 0), 0));
+  const totalLoan = issuesOnly ? visible.reduce((sum, loan) => sum + Number(loan.total_amount || 0), 0) : Number(loanTotals.total_loan_amount ?? loans.reduce((sum, loan) => sum + Number(loan.total_amount || 0), 0));
+  const totalInterest = issuesOnly ? visible.reduce((sum, loan) => sum + Number(loan.total_interest_amount || 0), 0) : Number(loanTotals.interest_amount ?? loans.reduce((sum, loan) => sum + Number(loan.total_interest_amount || 0), 0));
+  const totalBalance = issuesOnly ? visible.reduce((sum, loan) => sum + Number(loan.balance_due || 0), 0) : Number(loanTotals.balance_amount ?? loans.reduce((sum, loan) => sum + Number(loan.balance_due || 0), 0));
   const totalPaid = Number(loanTotals.paid_amount ?? Math.max(0, totalLoan - totalBalance));
-  const totalInterestExpense = Number(loanTotals.interest_expense_amount ?? loans.reduce((sum, loan) => sum + Number(loan.interest_expense_amount || 0), 0));
-  const totalOverdueInterestExpense = Number(loanTotals.overdue_interest_expense_amount ?? loans.reduce((sum, loan) => sum + Number(loan.overdue_interest_expense_amount || 0), 0));
-  const displayedLoanCount = Number(loanTotals.loan_count ?? totalCount);
+  const totalInterestExpense = issuesOnly ? visible.reduce((sum, loan) => sum + Number(loan.interest_expense_amount || 0), 0) : Number(loanTotals.interest_expense_amount ?? loans.reduce((sum, loan) => sum + Number(loan.interest_expense_amount || 0), 0));
+  const totalOverdueInterestExpense = issuesOnly ? visible.reduce((sum, loan) => sum + Number(loan.overdue_interest_expense_amount || 0), 0) : Number(loanTotals.overdue_interest_expense_amount ?? loans.reduce((sum, loan) => sum + Number(loan.overdue_interest_expense_amount || 0), 0));
+  const displayedLoanCount = issuesOnly ? visible.length : Number(loanTotals.loan_count ?? totalCount);
   const closeCreate = () => { setCreateOpen(false); onExitCreate?.(); };
   return <main className="content inner-page loans-page">
 <div className="title-row">
 <div>
 <p className="eyebrow">MONEY</p>
-<h1>Loan list</h1>
-<p>Manage borrowed loans, installment schedules, and upcoming payments.</p>
+<h1>{issuesOnly ? 'Loan issues' : 'Loan list'}</h1>
+<p>{issuesOnly ? 'Review loans with overdue installments or overdue-interest balances, separate from upcoming dues and paid loans.' : 'Manage borrowed loans, installment schedules, and upcoming payments.'}</p>
 </div>
-<AppLink href={pagePath('loans', null, { view: 'new' })} className="primary-button">
-<Plus size={17}/>New loan</AppLink>
+{issuesOnly ? <AppLink href={pagePath('loans', null, { view: 'upcoming' })} className="secondary-button"><CalendarDays size={16}/>View upcoming dues</AppLink> : <AppLink href={pagePath('loans', null, { view: 'new' })} className="primary-button"><Plus size={17}/>Add loan</AppLink>}
 </div>
 <section className="loan-overview">
 <article className="loan-overview-feature">
 <span>
 <HandCoins size={18}/>Outstanding balance</span>
 <strong>{money(totalBalance, loans[0]?.currency || 'PHP')}</strong>
-<small>Current page · {displayedLoanCount} {status === 'all' ? '' : status} loan{displayedLoanCount === 1 ? '' : 's'}</small>
+<small>{issuesOnly ? `${displayedLoanCount} loan${displayedLoanCount === 1 ? '' : 's'} needing attention` : `Current page · ${displayedLoanCount} ${status === 'all' ? '' : status} loan${displayedLoanCount === 1 ? '' : 's'}`}</small>
 </article>
 <article className="loan-principal-summary">
 <span>Total loan principal</span>
@@ -4800,12 +4871,12 @@ function LoanListPage({ onSelectLoan, createInitially = false, onExitCreate }) {
 <Search size={16}/>
 <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search loan, institution, or user"/>
 </label>
-<select value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}>
+{!issuesOnly && <select value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}>
 <option value="all">All statuses</option>
 <option value="active">Active</option>
 <option value="paid">Paid</option>
 <option value="cancelled">Cancelled</option>
-</select>
+</select>}
 <select value={financialInstitutionId} onChange={event => { setFinancialInstitutionId(event.target.value); setPage(1); }}>
 <option value="">All institutions</option>{institutionChoices.map(institution => <option key={institution.id} value={institution.id}>{institution.name}</option>)}</select>
 <select value={userAccountId} onChange={event => { setUserAccountId(event.target.value); setPage(1); }}>
@@ -4825,8 +4896,8 @@ function LoanListPage({ onSelectLoan, createInitially = false, onExitCreate }) {
 <span>
 <HandCoins size={23}/>
 </span>
-<h2>{debouncedSearch || financialInstitutionId || userAccountId ? 'No loans match your filters' : 'No loans here yet'}</h2>
-<p>{debouncedSearch || financialInstitutionId || userAccountId ? 'Try another loan number, institution, user account, or status.' : 'Create a borrowed loan and its payment schedule will appear here.'}</p>{!debouncedSearch && !financialInstitutionId && !userAccountId && <button className="primary-button" onClick={() => setCreateOpen(true)}>
+<h2>{issuesOnly ? 'No loan issues' : debouncedSearch || financialInstitutionId || userAccountId ? 'No loans match your filters' : 'No loans here yet'}</h2>
+<p>{issuesOnly ? 'No active loans have overdue installments or overdue-interest balances.' : debouncedSearch || financialInstitutionId || userAccountId ? 'Try another loan number, institution, user account, or status.' : 'Create a borrowed loan and its payment schedule will appear here.'}</p>{!issuesOnly && !debouncedSearch && !financialInstitutionId && !userAccountId && <button className="primary-button" onClick={() => setCreateOpen(true)}>
 <Plus size={16}/>Create first loan</button>}</div>}{!loading && !error && visible.length > 0 && <div className="loan-list">
 <div className="loan-list-row loan-list-head">
 <span>Loan / Funding</span>
@@ -4845,7 +4916,7 @@ function LoanListPage({ onSelectLoan, createInitially = false, onExitCreate }) {
 <UserRound size={16}/>
 </i>
 <span className="loan-person-details">
-<span className="loan-title-line"><small className="loan-compact-reference" title={loan.number || `Loan ${loan.id}`}>ID {loan.id}</small><strong>{partyName}</strong></span>
+<span className="loan-title-line"><small className="loan-compact-reference" title={recordDisplayId('LOAN', loan.id, loan.start_date || loan.created_at)}>{recordDisplayId('LOAN', loan.id, loan.start_date || loan.created_at)}</small><strong>{partyName}</strong></span>
 <span className="loan-meta-line"><small className="loan-funding-summary">{humanize(loan.funding_type || loan.financial_account?.kind || 'Account')}{showFundingName ? ` · ${fundingName}` : ''}</small><em className={`direction-badge ${loan.direction}`}>{loan.direction === 'lent' ? <ArrowUpRight size={11}/> : <ArrowDownLeft size={11}/>} {humanize(loan.direction)}</em></span>
 </span>
 </span>
@@ -4891,11 +4962,11 @@ function LoanListPage({ onSelectLoan, createInitially = false, onExitCreate }) {
 
 function LoanUpcomingDuesPage({ onSelectLoan, onAddLoan }) {
   const today = loanToday();
-  const initialWeek = payableWeekBounds(today);
-  const [duePeriodMode, setDuePeriodMode] = useState('week');
+  const initialMonth = payableMonthBounds(today.slice(0, 7));
+  const [duePeriodMode, setDuePeriodMode] = useState('month');
   const [dueWeekAnchor, setDueWeekAnchor] = useState(today);
   const [dueMonth, setDueMonth] = useState(today.slice(0, 7));
-  const [filters, setFilters] = useState({ day_from: initialWeek.start, day_to: initialWeek.end, as_of_date: today, include_overdue: true, direction: '', financial_account_id: '' });
+  const [filters, setFilters] = useState({ day_from: initialMonth.start, day_to: initialMonth.end, as_of_date: today, include_overdue: true, direction: '', financial_account_id: '' });
   const [result, setResult] = useState({ data: [], total_installments: 0, total_amount_due: 0, overdue_count: 0, overdue_amount: 0, due_within_7_days_count: 0, due_within_7_days_amount: 0 });
   const [accountChoices, setAccountChoices] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -4903,7 +4974,7 @@ function LoanUpcomingDuesPage({ onSelectLoan, onAddLoan }) {
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [dueView, setDueView] = useState('list');
   useEffect(() => {
-    const bounds = duePeriodMode === 'week' ? payableWeekBounds(dueWeekAnchor) : payableMonthBounds(dueMonth);
+    const bounds = duePeriodMode === 'all' ? { start: '2000-01-01', end: '2100-12-31' } : duePeriodMode === 'week' ? payableWeekBounds(dueWeekAnchor) : payableMonthBounds(dueMonth);
     setFilters(current => ({ ...current, day_from: bounds.start, day_to: bounds.end }));
   }, [duePeriodMode, dueWeekAnchor, dueMonth]);
   useEffect(() => {
@@ -4936,7 +5007,7 @@ function LoanUpcomingDuesPage({ onSelectLoan, onAddLoan }) {
             loan,
             id: item.id || item.installment_id,
             loan_id: item.loan_id || loan.id,
-            loan_number: item.loan_number || loan.number || loan.loan_number || `Loan ${item.loan_id || loan.id || ''}`.trim(),
+            loan_number: recordDisplayId('LOAN', item.loan_id || loan.id, loan.start_date || item.start_date || loan.created_at || item.created_at),
             installment_number: item.installment_number ?? item.number,
             term_months: item.term_months || loan.term_months,
             due_date: dueDate,
@@ -5006,7 +5077,7 @@ function LoanUpcomingDuesPage({ onSelectLoan, onAddLoan }) {
     });
   };
   return <main className="content inner-page loans-page loan-dues-page">
-    <div className="title-row"><div><p className="eyebrow">LOANS</p><h1>Upcoming dues</h1><p>Review overdue installments and payments coming due across every active loan.</p></div><div className="payables-title-actions"><div className="segmented"><button type="button" className={duePeriodMode === 'week' ? 'active' : ''} onClick={() => setDuePeriodMode('week')}>Week</button><button type="button" className={duePeriodMode === 'month' ? 'active' : ''} onClick={() => setDuePeriodMode('month')}>Month</button></div><label>Payable {duePeriodMode}{duePeriodMode === 'week' ? <input type="week" value={payableWeekValue(dueWeekAnchor)} onChange={event => setDueWeekAnchor(payableWeekAnchor(event.target.value, today))}/> : <input type="month" value={dueMonth} onChange={event => setDueMonth(event.target.value || today.slice(0, 7))}/>}</label><AppLink href={pagePath('loans', null, { view: 'new' })} className="primary-button"><Plus size={17}/>Add loan</AppLink></div></div>
+    <div className="title-row"><div><p className="eyebrow">LOANS</p><h1>Upcoming dues</h1><p>Review overdue installments and payments coming due across every active loan.</p></div><div className="payables-title-actions"><div className="segmented"><button type="button" className={duePeriodMode === 'week' ? 'active' : ''} onClick={() => setDuePeriodMode('week')}>Week</button><button type="button" className={duePeriodMode === 'month' ? 'active' : ''} onClick={() => setDuePeriodMode('month')}>Month</button><button type="button" className={duePeriodMode === 'all' ? 'active' : ''} onClick={() => { setDuePeriodMode('all'); setDueView('list'); }}>All</button></div>{duePeriodMode !== 'all' && <label>Payable {duePeriodMode}{duePeriodMode === 'week' ? <input type="week" value={payableWeekValue(dueWeekAnchor)} onChange={event => setDueWeekAnchor(payableWeekAnchor(event.target.value, today))}/> : <input type="month" value={dueMonth} onChange={event => setDueMonth(event.target.value || today.slice(0, 7))}/>}</label>}</div></div>
     <section className="loan-overview loan-due-overview">
       <article className="loan-overview-feature"><span><CalendarDays size={18}/>{calendarDate(result.day_from || filters.day_from)} – {calendarDate(result.day_to || filters.day_to)}</span><strong>{money(result.total_amount_due, currency)}</strong><small>{result.total_installments || 0} unpaid installment{Number(result.total_installments) === 1 ? '' : 's'}</small></article>
       <article className="loan-due-overdue-card"><span>Overdue</span><strong className={Number(result.overdue_count) ? 'red' : ''}>{money(result.overdue_amount, currency)}</strong><small>{result.overdue_count || 0} overdue installment{Number(result.overdue_count) === 1 ? '' : 's'}</small></article>
@@ -5014,7 +5085,7 @@ function LoanUpcomingDuesPage({ onSelectLoan, onAddLoan }) {
       <article><span>Payments recorded</span><strong>{money(recordedPayments, currency)}</strong><small>{paymentEntryCount} payment entr{paymentEntryCount === 1 ? 'y' : 'ies'}{totalOverpayments > 0 ? ` · ${money(totalOverpayments, currency)} overpaid` : ''}</small></article>
     </section>
     <section className="panel loan-due-panel">
-      <div className="loan-due-filters"><label>As of<input name="as_of_date" type="date" value={filters.as_of_date} onChange={updateFilter}/></label><label>Direction<select name="direction" value={filters.direction} onChange={updateFilter}><option value="">All directions</option><option value="lent">Incoming</option><option value="borrowed">Outgoing</option></select></label><label>Financial account<select name="financial_account_id" value={filters.financial_account_id} onChange={updateFilter}><option value="">All accounts</option>{accountChoices.map(account => <option key={account.id} value={account.id}>{financialAccountOptionLabel(account)}</option>)}</select></label><label className="loan-overdue-toggle"><input name="include_overdue" type="checkbox" checked={filters.include_overdue} onChange={event => setFilters(current => ({ ...current, include_overdue: event.target.checked }))}/><span>Include older overdue</span></label><button className="icon-button" onClick={() => setRefreshVersion(value => value + 1)} aria-label="Refresh upcoming dues"><RefreshCw className={loading ? 'spin' : ''} size={17}/></button><DueViewToggle value={dueView} onChange={setDueView}/></div>
+      <div className="loan-due-filters"><label>As of<input name="as_of_date" type="date" value={filters.as_of_date} onChange={updateFilter}/></label><label>Direction<select name="direction" value={filters.direction} onChange={updateFilter}><option value="">All directions</option><option value="lent">Incoming</option><option value="borrowed">Outgoing</option></select></label><label>Financial account<select name="financial_account_id" value={filters.financial_account_id} onChange={updateFilter}><option value="">All accounts</option>{accountChoices.map(account => <option key={account.id} value={account.id}>{financialAccountOptionLabel(account)}</option>)}</select></label><label className="loan-overdue-toggle"><input name="include_overdue" type="checkbox" checked={filters.include_overdue} onChange={event => setFilters(current => ({ ...current, include_overdue: event.target.checked }))}/><span>Include older overdue</span></label><button className="icon-button" onClick={() => setRefreshVersion(value => value + 1)} aria-label="Refresh upcoming dues"><RefreshCw className={loading ? 'spin' : ''} size={17}/></button>{duePeriodMode !== 'all' && <DueViewToggle value={dueView} onChange={setDueView}/>}</div>
       {loading && <div className="transaction-state"><RefreshCw className="spin" size={21}/><strong>Loading upcoming dues…</strong></div>}
       {!loading && error && <div className="transaction-state error-state"><CircleHelp size={21}/><strong>Unable to load upcoming dues</strong><span>{error}</span></div>}
       {!loading && !error && dues.length === 0 && <div className="loan-empty"><span><CalendarDays size={23}/></span><h2>No loan payments due</h2><p>There are no unpaid installments from {calendarDate(filters.day_from)} through {calendarDate(filters.day_to)}.</p></div>}
@@ -5026,7 +5097,7 @@ function LoanUpcomingDuesPage({ onSelectLoan, onAddLoan }) {
           const funding = [...new Set([item.financial_institution, item.financial_account].filter(Boolean))].join(' · ') || humanize(item.funding_type || 'Account');
           return <AppLink href={pagePath('loans', item.loan_id)} key={item.id} className={`loan-due-row ${item.is_overdue ? 'overdue' : dueNotice.className}`}>
             <span className="loan-due-date"><strong>{new Date(`${item.due_date}T00:00:00`).toLocaleDateString('en-PH', { day: '2-digit' })}</strong><small>{new Date(`${item.due_date}T00:00:00`).toLocaleDateString('en-PH', { month: 'short' }).toUpperCase()}</small><em>{dueNotice.label}</em></span>
-            <span className="loan-due-identity" title={item.loan_number}><strong><b>ID {item.loan_id}</b>{item.party}</strong><small>{funding}</small><small>{money(item.total_loan_amount, item.currency)} total · {money(item.loan_paid_amount, item.currency)} paid · {money(item.loan_balance_amount, item.currency)} balance</small></span>
+            <span className="loan-due-identity" title={item.loan_number}><strong><b>{recordDisplayId('LOAN', item.loan_id, item.loan?.start_date || item.created_at)}</b>{item.party}</strong><small>{funding}</small><small>{money(item.total_loan_amount, item.currency)} total · {money(item.loan_paid_amount, item.currency)} paid · {money(item.loan_balance_amount, item.currency)} balance</small></span>
             <span className="loan-due-user">{item.user_account_name ? <><strong><UserRound size={11}/>{item.user_account_name}</strong><small>Linked user account</small></> : <><strong>Not applicable</strong><small>No linked user</small></>}</span>
             <span className="loan-due-installment"><strong>#{item.installment_number} of {item.term_months}</strong></span>
             <span className="loan-due-progress"><strong>{money(item.outstanding_amount, item.currency)} outstanding</strong><small>{money(item.paid_amount, item.currency)} paid</small>{methods.length > 0 && <small>{item.payment_entries.length} payment{item.payment_entries.length === 1 ? '' : 's'} · {methods.join(', ')}</small>}</span>
@@ -5104,7 +5175,7 @@ function LoanPaidPaymentsPage({ onSelectLoan }) {
     <section className="loan-paid-summary"><article><span>Total paid</span><strong>{money(summary.total_paid || 0, 'PHP')}</strong><small>Voided payments are excluded</small></article><article><span>Transactions</span><strong>{summary.transaction_count || 0}</strong><small>{summary.posted_count || 0} posted · {summary.voided_count || 0} voided</small></article></section>
     <section className="panel loan-paid-panel">
       <div className="loan-paid-filters">
-        <label>Loan<select name="loan_id" value={filters.loan_id} onChange={update}><option value="">All loans</option>{(options.loans || []).map(loan => <option key={loan.id} value={loan.id}>{loan.number} · {partyName(loan)}</option>)}</select></label>
+        <label>Loan<select name="loan_id" value={filters.loan_id} onChange={update}><option value="">All loans</option>{(options.loans || []).map(loan => <option key={loan.id} value={loan.id}>{recordDisplayId('LOAN', loan.id, loan.start_date || loan.created_at)} · {partyName(loan)}</option>)}</select></label>
         <label>Payment method<select name="payment_method_id" value={filters.payment_method_id} onChange={update}><option value="">All methods</option>{(options.payment_methods || []).map(method => <option key={method.id} value={method.id}>{method.name}</option>)}</select></label>
         <label>Financial account<select name="financial_account_id" value={filters.financial_account_id} onChange={update}><option value="">All accounts</option>{(options.financial_accounts || []).map(account => <option key={account.id} value={account.id}>{financialAccountOptionLabel(account)}</option>)}</select></label>
         <label>Status<select name="status" value={filters.status} onChange={update}><option value="">All statuses</option><option value="posted">Posted</option><option value="voided">Voided</option></select></label>
@@ -5116,7 +5187,7 @@ function LoanPaidPaymentsPage({ onSelectLoan }) {
       {loading && <div className="loan-paid-state"><RefreshCw className="spin" size={22}/><span>Loading loan payments…</span></div>}
       {!loading && error && <div className="portal-login-error" role="alert"><CircleHelp size={16}/><span>{error}</span></div>}
       {!loading && !error && records.length === 0 && <div className="loan-paid-state"><CheckCircle2 size={24}/><strong>No paid loan transactions found</strong><span>Posted loan payments will appear here.</span></div>}
-      {!loading && !error && records.length > 0 && <div className="loan-paid-table"><div className="loan-paid-row head"><span>Payment / reference</span><span>Loan / party</span><span>Method / account</span><span>Date / status</span><span>Allocation</span><span>Amount</span><span>Action</span></div>{records.map(payment => { const loan = payment.loan || {}; const isVoided = payment.status === 'voided'; const allocated = (payment.allocations || []).reduce((total, allocation) => total + Number(allocation.principal_amount || 0) + Number(allocation.interest_amount || 0) + Number(allocation.overdue_interest_amount || 0), 0); return <div className={`loan-paid-row ${isVoided ? 'voided-loan-payment' : ''}`} key={payment.id}><span><strong>{payment.reference || `PAY-${payment.id}`}</strong><small>{payment.notes || `Payment #${payment.id}`}</small>{isVoided && <small>Reason: {payment.void_reason || 'Not provided'}</small>}</span><span><button type="button" className="loan-payment-link" onClick={() => onSelectLoan(loan.id)}>{loan.number || `Loan ${loan.id}`}</button><small>{partyName(loan)}</small><small>{humanize(loan.direction || 'loan')}</small></span><span><strong>{payment.payment_method?.name || 'Payment method'}</strong><small>{payment.financial_account?.name || 'Financial account'}</small><small>{payment.financial_account?.institution?.name || ''}</small></span><span><strong>{calendarDate(payment.payment_date)}</strong><small className={`loan-payment-status ${isVoided ? 'voided' : 'posted'}`}>{isVoided ? 'Voided' : 'Posted'}</small>{isVoided && payment.voided_at && <small>Reversed {calendarDate(payment.voided_at)}</small>}</span><span><strong>{money(allocated, loan.currency || 'PHP')}</strong><small>{payment.allocations?.length || 0} installment allocation{payment.allocations?.length === 1 ? '' : 's'}</small></span><span className="amount"><strong>{money(payment.amount, loan.currency || 'PHP')}</strong><small>{isVoided ? 'Reversed' : 'Paid'}</small></span><span className="loan-paid-actions">{isVoided ? <small>Already voided</small> : <button type="button" onClick={() => { setVoidTarget(payment); setVoidReason(''); setVoidError(''); }}><RotateCcw size={13}/>Void</button>}</span></div>; })}</div>}
+      {!loading && !error && records.length > 0 && <div className="loan-paid-table"><div className="loan-paid-row head"><span>Payment / reference</span><span>Loan / party</span><span>Method / account</span><span>Date / status</span><span>Allocation</span><span>Amount</span><span>Action</span></div>{records.map(payment => { const loan = payment.loan || {}; const isVoided = payment.status === 'voided'; const allocated = (payment.allocations || []).reduce((total, allocation) => total + Number(allocation.principal_amount || 0) + Number(allocation.interest_amount || 0) + Number(allocation.overdue_interest_amount || 0), 0); return <div className={`loan-paid-row ${isVoided ? 'voided-loan-payment' : ''}`} key={payment.id}><span><strong>{recordDisplayId('PAY', payment.id, payment.payment_date || payment.created_at)}</strong><small>{payment.notes || 'Loan payment'}</small>{isVoided && <small>Reason: {payment.void_reason || 'Not provided'}</small>}</span><span><button type="button" className="loan-payment-link" onClick={() => onSelectLoan(loan.id)}>{recordDisplayId('LOAN', loan.id, loan.start_date || loan.created_at)}</button><small>{partyName(loan)}</small><small>{humanize(loan.direction || 'loan')}</small></span><span><strong>{payment.payment_method?.name || 'Payment method'}</strong><small>{payment.financial_account?.name || 'Financial account'}</small><small>{payment.financial_account?.institution?.name || ''}</small></span><span><strong>{calendarDate(payment.payment_date)}</strong><small className={`loan-payment-status ${isVoided ? 'voided' : 'posted'}`}>{isVoided ? 'Voided' : 'Posted'}</small>{isVoided && payment.voided_at && <small>Reversed {calendarDate(payment.voided_at)}</small>}</span><span><strong>{money(allocated, loan.currency || 'PHP')}</strong><small>{payment.allocations?.length || 0} installment allocation{payment.allocations?.length === 1 ? '' : 's'}</small></span><span className="amount"><strong>{money(payment.amount, loan.currency || 'PHP')}</strong><small>{isVoided ? 'Reversed' : 'Paid'}</small></span><span className="loan-paid-actions">{isVoided ? <small>Already voided</small> : <button type="button" onClick={() => { setVoidTarget(payment); setVoidReason(''); setVoidError(''); }}><RotateCcw size={13}/>Void</button>}</span></div>; })}</div>}
       {!loading && !error && response?.last_page > 1 && <div className="loan-paid-pagination"><button type="button" className="secondary-button" disabled={page <= 1} onClick={() => setPage(value => value - 1)}>Previous</button><span>Page {response.current_page} of {response.last_page}</span><button type="button" className="secondary-button" disabled={page >= response.last_page} onClick={() => setPage(value => value + 1)}>Next</button></div>}
     </section>
     {voidTarget && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && closeVoid()}><form className="modal confirmation-modal loan-payment-void-modal" onSubmit={submitVoid}><div className="modal-head"><div><p className="eyebrow">VOID LOAN PAYMENT</p><h2>Reverse this loan payment?</h2></div><button type="button" className="icon-button" onClick={closeVoid} disabled={voiding}><X size={19}/></button></div><p className="modal-intro">The original payment remains in history. A reversing journal restores the funding-account balance and reopens the affected loan installment.</p><div className="payment-confirm-summary"><div><span>Loan</span><strong>{voidTarget.loan?.number}</strong></div><div><span>Party</span><strong>{partyName(voidTarget.loan)}</strong></div><div><span>Amount</span><strong>{money(voidTarget.amount, voidTarget.loan?.currency || 'PHP')}</strong></div><div><span>Paid from</span><strong>{voidTarget.financial_account?.name || 'Financial account'}</strong></div></div><label className="void-reason-field">Reason<textarea rows="3" maxLength="255" value={voidReason} onChange={event => setVoidReason(event.target.value)} placeholder="Example: Duplicate payment or wrong loan account" required/></label>{voidError && <div className="portal-login-error" role="alert"><CircleHelp size={16}/><span>{voidError}</span></div>}<div className="modal-actions"><button type="button" className="text-button" onClick={closeVoid} disabled={voiding}>Cancel</button><button type="submit" className="primary-button danger-button" disabled={voiding || !voidReason.trim()}>{voiding ? <><RefreshCw className="spin" size={15}/>Voiding…</> : <><RotateCcw size={15}/>Void payment</>}</button></div></form></div>}
@@ -5128,7 +5199,7 @@ function LoansPage({ view = 'list', selectedLoanId, onSelectLoan, onBack, onAddL
   if (selectedLoanId) return <LoanDetailPage loanId={selectedLoanId} onBack={onBack}/>;
   if (view === 'upcoming') return <LoanUpcomingDuesPage onSelectLoan={onSelectLoan} onAddLoan={onAddLoan}/>;
   if (view === 'paid') return <LoanPaidPaymentsPage onSelectLoan={onSelectLoan}/>;
-  return <LoanListPage onSelectLoan={onSelectLoan} createInitially={view === 'new'} onExitCreate={onBack}/>;
+  return <LoanListPage onSelectLoan={onSelectLoan} createInitially={view === 'new'} onExitCreate={onBack} issuesOnly={view === 'issues'}/>;
 }
 
 function PlaceholderPage({ active }) {
@@ -5341,9 +5412,10 @@ function App() {
     if (active === 'credit-cards') {
       const creatingCard = currentPath === '/credit-cards/new';
       const upcomingCards = currentPath === '/credit-cards/upcoming';
+      const issueCards = currentPath === '/credit-cards/issues';
       const paidCards = currentPath === '/credit-cards/paid';
       const adjustmentCardId = currentPath.match(/^\/credit-cards\/([^/]+)\/adjustments$/)?.[1];
-      const cardId = !creatingCard && !upcomingCards && !paidCards ? currentPath.match(/^\/credit-cards\/([^/]+)$/)?.[1] : null;
+      const cardId = !creatingCard && !upcomingCards && !issueCards && !paidCards ? currentPath.match(/^\/credit-cards\/([^/]+)$/)?.[1] : null;
       if (creatingCard) {
         return <CreditCardTransactionPage/>;
       }
@@ -5357,10 +5429,10 @@ function App() {
       }
       return cardId
         ? <CreditCardAccountDetailPage cardId={decodeURIComponent(cardId)}/>
-        : <CreditCardsPage view={upcomingCards ? 'upcoming' : 'list'}/>;
+        : <CreditCardsPage view={upcomingCards ? 'upcoming' : issueCards ? 'issues' : 'list'}/>;
     }
     if (active === 'loans') {
-      const loanView = currentPath === '/loans/new' ? 'new' : currentPath === '/loans/upcoming' ? 'upcoming' : currentPath === '/loans/paid' ? 'paid' : 'list';
+      const loanView = currentPath === '/loans/new' ? 'new' : currentPath === '/loans/upcoming' ? 'upcoming' : currentPath === '/loans/issues' ? 'issues' : currentPath === '/loans/paid' ? 'paid' : 'list';
       const loanId = loanView === 'list' ? currentPath.match(/^\/loans\/([^/]+)$/)?.[1] : null;
       return <LoansPage view={loanView} selectedLoanId={loanId ? decodeURIComponent(loanId) : null} onSelectLoan={id => navigate('loans', id)} onBack={() => navigate('loans')} onAddLoan={() => navigate('loans', null, { view: 'new' })}/>;
     }
@@ -5368,7 +5440,7 @@ function App() {
       const bankAccountId = currentPath.match(/^\/cheques\/banks\/([^/]+)\/dues$/)?.[1];
       const paidChequeId = currentPath.match(/^\/cheques\/paid\/([^/]+)$/)?.[1];
       const checkingAccountId = currentPath.match(/^\/cheques\/checking-accounts\/([^/]+)$/)?.[1];
-      const chequeView = currentPath === '/cheques/new' ? 'new' : bankAccountId ? 'bank-dues' : currentPath === '/cheques/due' ? 'due' : paidChequeId ? 'paid-detail' : currentPath === '/cheques/paid' ? 'paid' : checkingAccountId ? 'checking-account-detail' : currentPath === '/cheques/checking-accounts' ? 'checking-accounts' : 'list';
+      const chequeView = currentPath === '/cheques/new' ? 'new' : bankAccountId ? 'bank-dues' : currentPath === '/cheques/due' ? 'due' : currentPath === '/cheques/issues' ? 'issues' : paidChequeId ? 'paid-detail' : currentPath === '/cheques/paid' ? 'paid' : checkingAccountId ? 'checking-account-detail' : currentPath === '/cheques/checking-accounts' ? 'checking-accounts' : 'list';
       return <ChequesWorkspace view={chequeView} bankAccountId={bankAccountId ? decodeURIComponent(bankAccountId) : null} chequeId={paidChequeId ? decodeURIComponent(paidChequeId) : null} checkingAccountId={checkingAccountId ? decodeURIComponent(checkingAccountId) : null} refreshVersion={chequeRefreshVersion} onNavigate={(view, id = null) => navigate('cheques', id, { view })}/>;
     }
     if (active === 'expenses') {

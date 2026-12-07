@@ -65,6 +65,7 @@ export function pagePath(page, resourceId = null, options = {}) {
   if (page === 'cheques' && options.view === 'bank-dues' && resourceId != null) path = `/cheques/banks/${encodeURIComponent(resourceId)}/dues`;
   else if (page === 'cheques' && options.view === 'new') path = '/cheques/new';
   else if (page === 'cheques' && options.view === 'due') path = '/cheques/due';
+  else if (page === 'cheques' && options.view === 'issues') path = '/cheques/issues';
   else if (page === 'cheques' && options.view === 'paid') path = '/cheques/paid';
   else if (page === 'cheques' && options.view === 'paid-detail' && resourceId != null) path = `/cheques/paid/${encodeURIComponent(resourceId)}`;
   else if (page === 'cheques' && options.view === 'checking-accounts') path = '/cheques/checking-accounts';

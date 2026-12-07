@@ -7,9 +7,9 @@
 .daily-date-control > button,
 .daily-date-control label {
   height: 40px;
-  color: #506159;
+  color: #7a3754;
   background: #fff;
-  border: 1px solid #dce4de;
+  border: 1px solid #e6dadf;
   border-radius: 9px;
 }
 
@@ -36,7 +36,7 @@
 
 .daily-date-control input {
   min-width: 135px;
-  color: #263b31;
+  color: #431e2e;
   background: transparent;
   border: 0;
   outline: 0;
@@ -48,8 +48,8 @@
   width: auto;
   padding: 0 13px;
   color: #fff;
-  background: #2f6d53;
-  border-color: #2f6d53;
+  background: #702c49;
+  border-color: #702c49;
   font-size: 11px;
   font-weight: 700;
 }
@@ -82,25 +82,25 @@
   height: 34px;
   min-width: 0;
   padding: 0 26px 0 9px;
-  color: #34463c;
+  color: #54263a;
   background: #fff;
-  border: 1px solid #dce3dd;
+  border: 1px solid #e6d9df;
   border-radius: 8px;
   outline: 0;
   font-size: 10px;
 }
 
 .due-filter-bar select:focus {
-  border-color: #5d8b73;
-  box-shadow: 0 0 0 3px rgba(47, 109, 83, 0.08);
+  border-color: #945470;
+  box-shadow: 0 0 0 3px rgba(112,44,73, 0.08);
 }
 
 .due-filter-bar button {
   height: 34px;
   padding: 0 9px;
-  color: #2f6d53;
-  background: #f4f8f5;
-  border: 1px solid #d7e4dc;
+  color: #702c49;
+  background: #f8f4f6;
+  border: 1px solid #e4d7dd;
   border-radius: 8px;
   font-size: 9px;
   font-weight: 800;
@@ -112,8 +112,8 @@
   align-items: center;
   gap: 5px;
   padding: 6px 9px;
-  color: #47705d;
-  background: #edf5f0;
+  color: #7e3957;
+  background: #f4eef1;
   border-radius: 999px;
   font-size: 9px;
   font-weight: 800;
@@ -134,8 +134,8 @@
   min-width: 0;
   gap: 8px;
   padding: 18px;
-  background: #f7faf8;
-  border: 1px solid #e1e8e3;
+  background: #faf7f8;
+  border: 1px solid #eadfe4;
   border-radius: 12px;
 }
 
@@ -163,12 +163,12 @@
 }
 
 .daily-movement-grid .in {
-  border-top: 3px solid #4a9470;
+  border-top: 3px solid #994569;
 }
 
 .daily-movement-grid .in > span,
 .daily-movement-grid .in > strong {
-  color: #337354;
+  color: #76304e;
 }
 
 .daily-movement-grid .out {
@@ -182,9 +182,9 @@
 
 .daily-movement-grid .net {
   color: #fff;
-  background: #255b46;
-  border-color: #255b46;
-  border-top: 3px solid #bcd994;
+  background: #5e223c;
+  border-color: #5e223c;
+  border-top: 3px solid #d994b2;
 }
 
 .daily-movement-grid .net > span,
@@ -213,11 +213,11 @@
 }
 
 .daily-clear-state svg {
-  color: #4a8a69;
+  color: #924265;
 }
 
 .daily-clear-state strong {
-  color: #31483c;
+  color: #532639;
   font-size: 11px;
 }
 

@@ -1,0 +1,52 @@
+.cheque-title-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.cheque-title-actions > label {
+  min-width: 154px;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 5px;
+  color: #924164;
+  font-size: 9px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.cheque-title-actions > label input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  color: #461f30;
+  background: #fff;
+  border: 1px solid #dbcad1;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 11px;
+  outline: 0;
+}
+
+.cheque-title-actions > label input:focus {
+  border-color: #945470;
+  box-shadow: 0 0 0 3px rgba(112,44,73, .08);
+}
+
+.cheque-title-actions > .segmented,
+.cheque-title-actions > .secondary-button {
+  align-self: flex-end;
+}
+
+@media (max-width: 760px) {
+  .cheque-title-actions {
+    width: 100%;
+    align-items: stretch;
+    justify-content: flex-start;
+  }
+
+  .cheque-title-actions > label {
+    min-width: 180px;
+    flex: 1;
+  }
+}

@@ -53,3 +53,47 @@
 .cheque-row-actions button.void{color:#a44049;border-color:#e6bfc3;background:#fff7f7}.cheque-row-actions button.void:hover{background:#ffeded}.cheque-row.voided-settlement{background:#fcf8f8}.cheque-row.voided-settlement strong{color:#766969}.cheque-row.voided-settlement .cheque-identity>i{color:#a14b52;background:#f8e9ea}.cheque-row.voided-settlement .voided-money strong{color:#a14b52;text-decoration:line-through}.cheque-badge.voided{color:#a13d47;background:#fae9eb}
 .cheque-paid-detail-hero.voided{background:linear-gradient(125deg,#64383d,#9b535a)}.cheque-paid-detail-hero.voided>div:last-child>strong{text-decoration:line-through}.void-reason-detail{background:#fff7f7}.void-reason-detail dd{color:#8f3e46!important}
 .cheque-void-dialog{width:min(650px,100%)}.cheque-void-main{padding:22px 28px}.cheque-void-summary{display:grid;grid-template-columns:1fr 1fr;overflow:hidden;margin-bottom:18px;border:1px solid #dfe6e1;border-radius:10px}.cheque-void-summary span{padding:12px 14px;color:#7b8881;font-size:8px}.cheque-void-summary span:nth-child(odd){border-right:1px solid #dfe6e1}.cheque-void-summary span:nth-child(-n+2){border-bottom:1px solid #dfe6e1}.cheque-void-summary strong{display:block;margin-top:5px;color:#293d32;font-size:11px}.cheque-void-main label{display:grid;gap:7px;color:#53645a;font-size:10px;font-weight:800}.cheque-void-main label b{color:#b23d48}.cheque-void-main textarea{width:100%;padding:11px;border:1px solid #dbe2dc;border-radius:9px;color:#283a30;background:#fff;font:inherit;font-weight:500;outline:none;resize:vertical}.cheque-void-main textarea:focus{border-color:#b96870;box-shadow:0 0 0 3px rgba(164,64,73,.08)}.cheque-void-note{display:flex;align-items:flex-start;gap:8px;margin:13px 0 0;padding:10px 12px;border-radius:8px;color:#76585b;background:#fff4f4;font-size:9px;line-height:1.45}.cheque-void-submit{background:#a7464f!important}.cheque-void-submit:hover{background:#913941!important}@media(max-width:600px){.cheque-void-summary{grid-template-columns:1fr}.cheque-void-summary span,.cheque-void-summary span:nth-child(odd){border-right:0;border-bottom:1px solid #dfe6e1}.cheque-void-summary span:last-child{border-bottom:0}.cheque-void-main{padding:18px 20px}}
+@media(min-width:961px){.checking-account-summary{grid-template-columns:repeat(4,1fr)}}
+.checking-account-row{min-width:1180px;grid-template-columns:minmax(240px,1.35fr) minmax(145px,.8fr) minmax(155px,.85fr) minmax(145px,.8fr) minmax(105px,.58fr) minmax(90px,.5fr) 22px}.money-in-account-card{border-top-color:#2f7857!important;background:#f5fbf7!important}.money-in-account-card strong,.checking-money-value strong{color:#246747!important}
+
+/* Larger, information-rich checking-account directory. */
+.checking-accounts-page .title-row h1{font-size:31px}.checking-accounts-page .title-row p{max-width:760px;font-size:14px;line-height:1.55}.checking-account-summary{gap:16px;margin-bottom:22px}.checking-account-summary article{min-height:132px;padding:22px 24px}.checking-account-summary article>span{font-size:10px}.checking-account-summary article>strong{margin:13px 0 7px;font-size:25px}.checking-account-summary article>small{font-size:10px;line-height:1.45}.checking-account-panel{border-radius:15px;box-shadow:0 8px 24px rgba(53,24,37,.04)}.checking-account-toolbar{padding:22px 24px}.checking-account-toolbar h2{font-size:18px}.checking-account-toolbar p{margin-top:6px;font-size:11px;line-height:1.5}.checking-account-search{min-width:390px}.checking-account-search input{height:46px;padding-left:41px;font-size:12px}.checking-account-search .icon-button{right:5px;width:36px;height:36px}.checking-account-list{background:#fff}.checking-account-row{min-height:88px;gap:20px;padding:20px 24px}.checking-account-head{min-height:auto;padding-top:14px;padding-bottom:14px;font-size:9px}.checking-account-row strong{font-size:13px;line-height:1.35}.checking-account-row small{margin-top:6px;font-size:10px;line-height:1.4}.checking-account-name{gap:14px}.checking-account-name>i{width:48px;height:48px;border-radius:13px}.checking-account-name strong{font-size:14px}.checking-account-name small{font-size:10.5px}.checking-account-name em{display:block;margin-top:5px;overflow:hidden;color:#78867e;font-size:9px;font-style:normal;line-height:1.35;text-overflow:ellipsis;white-space:nowrap}.checking-account-name .checking-account-holder{margin-top:7px;color:#6c7771}.checking-account-holder b{color:#492333;font-weight:800}.checking-status{padding:7px 10px;font-size:9px}.checking-cell-label{display:none!important}.checking-account-open{justify-self:end;color:#6e7d75}.checking-account-row:not(.checking-account-head):focus-visible{outline:3px solid rgba(112,44,73,.2);outline-offset:-3px}
+
+@media(max-width:1400px){
+  .checking-account-list{display:grid;gap:13px;padding:17px;background:#f8f5f6;overflow:visible}
+  .checking-account-head{display:none}
+  .checking-account-row:not(.checking-account-head){position:relative;min-width:0;min-height:0;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px 22px;padding:21px 22px;border:1px solid #e5d9de;border-radius:13px;box-shadow:0 3px 10px rgba(53,24,37,.035)}
+  .checking-account-row:not(.checking-account-head):hover{border-color:#ceb5c0;box-shadow:inset 4px 0 #702c49,0 7px 18px rgba(53,24,37,.07)}
+  .checking-account-name{grid-column:1/-1;padding:0 142px 17px 0;border-bottom:1px solid #eee5e9}
+  .checking-account-cell{padding-right:10px;border-right:1px solid #eee5e9}
+  .checking-account-cell:nth-of-type(5){border-right:0}
+  .checking-cell-label{display:block!important;margin:0 0 7px!important;color:#8a5870!important;font-size:8.5px!important;font-weight:800;letter-spacing:.55px;line-height:1!important;text-transform:uppercase}
+  .checking-account-status{position:absolute;top:27px;right:52px}
+  .checking-account-status .checking-cell-label{display:none!important}
+  .checking-account-open{position:absolute;top:31px;right:20px}
+}
+
+@media(max-width:960px){
+  .checking-accounts-page .title-row h1{font-size:27px}
+  .checking-account-summary article{min-height:120px}
+  .checking-account-toolbar{padding:19px 20px}
+  .checking-account-toolbar h2{font-size:17px}
+}
+
+@media(max-width:650px){
+  .checking-account-list{padding:12px}
+  .checking-account-row:not(.checking-account-head){grid-template-columns:1fr 1fr;padding:18px;gap:17px 16px}
+  .checking-account-name{padding-right:115px}
+  .checking-account-cell{padding-right:0;border-right:0}
+  .checking-account-status{top:23px;right:46px}
+  .checking-account-open{top:27px;right:17px}
+  .checking-account-summary article{padding:19px 20px}
+  .checking-account-summary article>strong{font-size:21px}
+}
+
+@media(max-width:460px){
+  .checking-account-row:not(.checking-account-head){grid-template-columns:1fr}
+  .checking-account-name{padding-right:0;padding-top:38px}
+  .checking-account-status{top:17px;left:18px;right:auto}
+  .checking-account-open{top:20px}
+}

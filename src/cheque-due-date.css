@@ -32,15 +32,15 @@
   height: 28px !important;
   padding: 0 !important;
   place-items: center;
-  border: 1px solid #ddcbd3 !important;
+  border: 1px solid #cbddd8 !important;
   border-radius: 7px;
-  color: #6a3049 !important;
-  background: #faf5f7 !important;
+  color: #306a5b !important;
+  background: #f5faf9 !important;
 }
 
 .cheque-due-date-edit:hover {
-  border-color: #a76380 !important;
-  background: #f3ebee !important;
+  border-color: #63a795 !important;
+  background: #ebf3f1 !important;
 }
 
 .cheque-due-date-dialog { width: min(560px, 100%); }
@@ -55,23 +55,23 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   overflow: hidden;
-  border: 1px solid #e8dde2;
+  border: 1px solid #dde8e5;
   border-radius: 10px;
 }
 
 .cheque-due-date-summary span {
   padding: 12px 14px;
   color: #7b8881;
-  background: #faf7f8;
+  background: #f7faf9;
   font-size: 8px;
   text-transform: uppercase;
 }
 
-.cheque-due-date-summary span:first-child { border-right: 1px solid #e8dde2; }
+.cheque-due-date-summary span:first-child { border-right: 1px solid #dde8e5; }
 .cheque-due-date-summary strong {
   display: block;
   margin-top: 5px;
-  color: #462030;
+  color: #20463c;
   font-size: 11px;
   text-transform: none;
 }
@@ -79,7 +79,7 @@
 .cheque-due-date-main label {
   display: grid;
   gap: 7px;
-  color: #7e3957;
+  color: #397e6c;
   font-size: 10px;
   font-weight: 800;
 }
@@ -88,9 +88,9 @@
 .cheque-due-date-main input,
 .cheque-due-date-main textarea {
   width: 100%;
-  border: 1px solid #e5d8de;
+  border: 1px solid #d8e5e2;
   border-radius: 9px;
-  color: #441e2f;
+  color: #1e443a;
   background: #fff;
   font: inherit;
   font-weight: 500;
@@ -101,12 +101,12 @@
 .cheque-due-date-main textarea { padding: 11px; resize: vertical; }
 .cheque-due-date-main input:focus,
 .cheque-due-date-main textarea:focus {
-  border-color: #985572;
-  box-shadow: 0 0 0 3px rgba(112,44,73,.08);
+  border-color: #559886;
+  box-shadow: 0 0 0 3px rgba(44,112,94,.08);
 }
 
 @media (max-width: 600px) {
   .cheque-due-date-summary { grid-template-columns: 1fr; }
-  .cheque-due-date-summary span:first-child { border-right: 0; border-bottom: 1px solid #e8dde2; }
+  .cheque-due-date-summary span:first-child { border-right: 0; border-bottom: 1px solid #dde8e5; }
   .cheque-due-date-main { padding: 18px 20px; }
 }

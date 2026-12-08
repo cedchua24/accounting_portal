@@ -32,12 +32,12 @@
   border-radius: 8px;
   background: #fff;
   padding: 0 30px 0 9px;
-  color: #421e2e;
+  color: #1e4238;
 }
 
 .collection-branch-filter select:disabled {
   color: #9ca49f;
-  background: #f7f4f5;
+  background: #f4f7f6;
 }
 
 .collection-date-filter input {
@@ -47,15 +47,15 @@
   border-radius: 8px;
   background: #fff;
   padding: 0 9px;
-  color: #421e2e;
+  color: #1e4238;
 }
 
 .collection-today-button {
   height: 36px;
-  border: 1px solid #d5b5c3;
+  border: 1px solid #b5d5cc;
   border-radius: 8px;
-  background: #f8f2f5;
-  color: #702c49;
+  background: #f2f8f6;
+  color: #2c705e;
   font-size: 10px;
   font-weight: 700;
   padding: 0 12px;

@@ -22,9 +22,9 @@
   grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.65fr);
   overflow: hidden;
   color: #fff;
-  background: linear-gradient(120deg, #411528 0%, #6b2040 72%, #7f2b4f 100%);
+  background: linear-gradient(120deg, #154135 0%, #206b57 72%, #2b7f69 100%);
   border-radius: 16px;
-  box-shadow: 0 14px 34px rgba(65,19,39, 0.14);
+  box-shadow: 0 14px 34px rgba(19,65,53, 0.14);
 }
 
 .balances-total > div:first-child {
@@ -64,7 +64,7 @@
 
 .balances-total-note svg {
   flex: 0 0 auto;
-  color: #e9b1c9;
+  color: #b1e9da;
 }
 
 .balance-type-grid {
@@ -80,24 +80,24 @@
   min-width: 0;
   padding: 17px;
   text-align: left;
-  color: #351825;
+  color: #18352d;
   background: #fff;
-  border: 1px solid #e6dadf;
+  border: 1px solid #dae6e3;
   border-radius: 13px;
   cursor: pointer;
   transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 
 .balance-type-card:hover {
-  border-color: #bd8ba1;
+  border-color: #8bbdb0;
   transform: translateY(-1px);
-  box-shadow: 0 8px 24px rgba(65,21,40, 0.08);
+  box-shadow: 0 8px 24px rgba(21,65,53, 0.08);
 }
 
 .balance-type-card.active {
-  background: #f7f2f4;
-  border-color: #7f2b4f;
-  box-shadow: inset 0 0 0 1px #7f2b4f;
+  background: #f2f7f6;
+  border-color: #2b7f69;
+  box-shadow: inset 0 0 0 1px #2b7f69;
 }
 
 .balance-type-card > span,
@@ -106,8 +106,8 @@
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  color: #7f2b4f;
-  background: #f2e9ed;
+  color: #2b7f69;
+  background: #e9f2f0;
   border-radius: 9px;
 }
 
@@ -154,7 +154,7 @@
   justify-content: space-between;
   gap: 22px;
   padding: 18px 20px;
-  border-bottom: 1px solid #e9dee3;
+  border-bottom: 1px solid #dee9e6;
 }
 
 .balances-toolbar h2 {
@@ -194,8 +194,8 @@
   gap: 16px;
   min-height: 70px;
   padding: 10px 18px;
-  color: #3b1b29;
-  border-bottom: 1px solid #eee5e9;
+  color: #1b3b32;
+  border-bottom: 1px solid #e5eeec;
   text-decoration: none;
   transition: background 140ms ease;
 }
@@ -205,7 +205,7 @@
 }
 
 .balances-row:not(.head):hover {
-  background: #faf7f8;
+  background: #f7faf9;
 }
 
 .balances-row.head {
@@ -213,7 +213,7 @@
   padding-top: 8px;
   padding-bottom: 8px;
   color: #77877f;
-  background: #f9f7f8;
+  background: #f7f9f8;
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -273,7 +273,7 @@
 }
 
 .balances-amount strong {
-  color: #661437;
+  color: #146650;
   font-size: 13px !important;
 }
 

@@ -4,10 +4,10 @@
   align-items: center;
   gap: 12px;
   padding: 14px 15px;
-  border: 1px solid #e3d6dc;
+  border: 1px solid #d6e3e0;
   border-radius: 10px;
-  background: #f9f5f7;
-  color: #512538;
+  background: #f5f9f8;
+  color: #255145;
 }
 
 .linked-ledger-card > span,
@@ -33,15 +33,15 @@
   display: grid !important;
   place-items: center;
   border-radius: 9px;
-  background: #eee4e8;
-  color: #74314e;
+  background: #e4eeeb;
+  color: #317462;
 }
 
 .linked-ledger-badge {
   padding: 6px 9px;
   border-radius: 20px;
-  background: #ebdde3;
-  color: #6d2b48;
+  background: #ddebe7;
+  color: #2b6d5b;
   font-size: 9px;
   font-weight: 800;
   letter-spacing: .4px;

@@ -276,12 +276,12 @@ function MiniChart({ dataPoints }) {
   const lastValue = values.at(-1) || 0;
   return <div className="chart-wrap">
     <svg viewBox="0 0 560 140" preserveAspectRatio="none" aria-label="Cash flow trend chart">
-      <defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#793452" stopOpacity=".24"/><stop offset="1" stopColor="#793452" stopOpacity="0"/></linearGradient></defs>
-      {[24,54,84,114].map(y => <line key={y} x1="0" x2="560" y1={y} y2={y} stroke="#efe8eb" strokeWidth="1" strokeDasharray="4 5"/>)}
-      <line x1="0" x2="560" y1={baselineY} y2={baselineY} stroke="#e6dadf" strokeWidth="1"/>
+      <defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#347967" stopOpacity=".24"/><stop offset="1" stopColor="#347967" stopOpacity="0"/></linearGradient></defs>
+      {[24,54,84,114].map(y => <line key={y} x1="0" x2="560" y1={y} y2={y} stroke="#e8efed" strokeWidth="1" strokeDasharray="4 5"/>)}
+      <line x1="0" x2="560" y1={baselineY} y2={baselineY} stroke="#dae6e3" strokeWidth="1"/>
       {chartPoints.length > 0 && <polygon points={`0,${baselineY} ${linePoints} 560,${baselineY}`} fill="url(#area)"/>}
-      {chartPoints.length > 0 && <polyline points={linePoints} fill="none" stroke="#702c49" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>}
-      {chartPoints.length > 0 && <circle cx={xFor(chartPoints.length - 1)} cy={yFor(lastValue)} r="5" fill="#fff" stroke="#702c49" strokeWidth="3"/>}
+      {chartPoints.length > 0 && <polyline points={linePoints} fill="none" stroke="#2c705e" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>}
+      {chartPoints.length > 0 && <circle cx={xFor(chartPoints.length - 1)} cy={yFor(lastValue)} r="5" fill="#fff" stroke="#2c705e" strokeWidth="3"/>}
     </svg>
     <div className="chart-labels">{labelIndexes.map(index => <span key={chartPoints[index]?.date || index}>{chartPoints[index]?.date ? shortDate(chartPoints[index].date) : ''}</span>)}</div>
   </div>;
@@ -917,7 +917,7 @@ function PayablesPage() {
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [source, setSource] = useState({ cards: [], loans: [], loanDues: [], cheques: [], deliveryFees: [] });
+  const [source, setSource] = useState({ cards: [], loans: [], loanDues: [], cheques: [] });
   const bounds = periodMode === 'all' ? { start: '2000-01-01', end: '2100-12-31' } : periodMode === 'week' ? payableWeekBounds(weekAnchor) : payableMonthBounds(month);
 
   useEffect(() => {
@@ -930,15 +930,13 @@ function PayablesPage() {
       loadEveryPage(page => accountingApi.loanList(`?direction=borrowed&status=active&as_of_date=${asOf}&per_page=100&page=${page}`)),
       accountingApi.loanInstallmentUpcomingDues(`?day_from=${bounds.start}&day_to=${bounds.end}&as_of_date=${asOf}&direction=borrowed&include_overdue=0&limit=100`),
       loadEveryPage(page => accountingApi.cheques(`?status=outstanding&per_page=100&page=${page}`)),
-      loadEveryPage(page => accountingApi.customerPaymentExcessAllocations(`?purpose=delivery_fee&page=${page}`)),
-    ]).then(([cards, loans, loanDues, cheques, deliveryFees]) => {
+    ]).then(([cards, loans, loanDues, cheques]) => {
       if (!current) return;
       setSource({
         cards: cards.filter(item => ['open', 'partially_paid', 'overdue'].includes(item.status) && Number(item.balance_due || 0) > 0),
         loans: loans.filter(item => Number(item.balance_amount ?? item.balance_due ?? 0) > 0),
         loanDues: apiRecords(loanDues),
         cheques: cheques.filter(item => ['pending', 'deposited'].includes(item.status) && Number(item.amount || 0) > 0),
-        deliveryFees: deliveryFees.filter(item => ['held', 'partially_settled'].includes(item.status) && Number(item.amount || 0) > Number(item.settled_amount || 0)),
       });
     }).catch(requestError => current && setError(requestError.message || 'Payables could not be loaded.'))
       .finally(() => current && setLoading(false));
@@ -953,13 +951,13 @@ function PayablesPage() {
     { key: 'credit-card', keyword: 'CC', searchKeywords: ['cc', 'credit card', 'card'], label: 'Credit cards', Icon: CreditCard, href: pagePath('credit-cards', null, { view: 'upcoming' }) },
     { key: 'loan', keyword: 'LOAN', searchKeywords: ['loan', 'installment'], label: 'Loans', Icon: HandCoins, href: pagePath('loans', null, { view: 'upcoming' }) },
     { key: 'cheque', keyword: 'CHEQUE', searchKeywords: ['cheque', 'check'], label: 'Cheques', Icon: Banknote, href: pagePath('cheques', null, { view: 'due' }) },
-    { key: 'delivery-fee', keyword: 'DELIVERY', searchKeywords: ['delivery', 'lalamove', 'rider'], label: 'Delivery fees', Icon: Truck, href: pagePath('delivery-payables') },
   ];
   const cardRows = source.cards.filter(item => withinPeriod(item.due_date)).map(item => ({
     key: `card-${item.id}`,
     type: 'credit-card',
     title: item.financial_account?.name || 'Credit card statement',
     detail: item.financial_account?.institution?.name || item.number || 'Credit card',
+    accountHolder: item.financial_account?.user_account?.name || '',
     reference: item.number || item.source_reference || `Statement ${item.id}`,
     dueDate: normalizePayableDate(item.due_date),
     amount: Number(item.balance_due || 0),
@@ -991,31 +989,11 @@ function PayablesPage() {
     status: item.monitoring_status || item.status,
     href: pagePath('cheques', null, { view: 'due' }),
   }));
-  const deliveryFeeRows = source.deliveryFees.map(item => {
-    const receiptLine = item.payment?.lines?.[0];
-    const dueDate = normalizePayableDate(item.payment?.payment_date || item.created_at);
-    const branchName = item.payment?.branch?.display_name || item.payment?.branch?.name || 'All branches';
-    const receivedMethod = receiptLine?.payment_method?.name || 'Customer payment';
-    const receivedAccount = receiptLine?.financial_account?.name || 'Receiving account';
-    return {
-      key: `delivery-fee-${item.id}`,
-      type: 'delivery-fee',
-      title: `${item.provider_name || 'Delivery provider'} delivery fee`,
-      detail: `${branchName} · Received via ${receivedMethod}`,
-      reference: `${item.sales_invoice?.number || `Order ${item.sales_invoice_id}`} · ${receivedAccount}`,
-      dueDate,
-      amount: Math.max(0, Number(item.amount || 0) - Number(item.settled_amount || 0)),
-      currency: item.currency || 'PHP',
-      status: item.status,
-      href: pagePath('delivery-payables'),
-    };
-  }).filter(item => item.dueDate && withinPeriod(item.dueDate));
-  const monthlyRows = [...cardRows, ...loanRows, ...chequeRows, ...deliveryFeeRows].sort((left, right) => String(left.dueDate).localeCompare(String(right.dueDate)) || left.title.localeCompare(right.title));
+  const monthlyRows = [...cardRows, ...loanRows, ...chequeRows].sort((left, right) => String(left.dueDate).localeCompare(String(right.dueDate)) || left.title.localeCompare(right.title));
   const overallByType = {
     'credit-card': source.cards.reduce((total, item) => total + Number(item.balance_due || 0), 0),
     loan: source.loans.reduce((total, item) => total + Number(item.balance_amount ?? item.balance_due ?? 0), 0),
     cheque: source.cheques.reduce((total, item) => total + Number(item.amount || 0), 0),
-    'delivery-fee': source.deliveryFees.reduce((total, item) => total + Math.max(0, Number(item.amount || 0) - Number(item.settled_amount || 0)), 0),
   };
   const monthByType = monthlyRows.reduce((totals, item) => ({ ...totals, [item.type]: (totals[item.type] || 0) + item.amount }), {});
   const overallTotal = Object.values(overallByType).reduce((total, value) => total + value, 0);
@@ -1023,7 +1001,7 @@ function PayablesPage() {
   const normalizedSearch = search.trim().toLowerCase();
   const visibleRows = monthlyRows.filter(item => {
     const definition = definitions.find(option => option.key === item.type);
-    const searchable = [item.title, item.detail, item.reference, item.status, definition?.keyword, definition?.label, ...(definition?.searchKeywords || [])];
+    const searchable = [item.title, item.detail, item.accountHolder, item.reference, item.status, definition?.keyword, definition?.label, ...(definition?.searchKeywords || [])];
     return (typeFilter === 'all' || item.type === typeFilter)
       && (!normalizedSearch || searchable.some(value => String(value || '').toLowerCase().includes(normalizedSearch)));
   });
@@ -1051,17 +1029,17 @@ function PayablesPage() {
   }, {});
 
   return <main className="content inner-page payables-page">
-    <div className="title-row"><div><p className="eyebrow">MONEY</p><h1>Payables</h1><p>Monitor unpaid credit-card statements, borrowed-loan installments, outstanding cheques, and delivery fees collected from customers.</p></div><div className="payables-title-actions"><div className="segmented"><button type="button" className={periodMode === 'week' ? 'active' : ''} onClick={() => setPeriodMode('week')}>Week</button><button type="button" className={periodMode === 'month' ? 'active' : ''} onClick={() => setPeriodMode('month')}>Month</button><button type="button" className={periodMode === 'all' ? 'active' : ''} onClick={() => { setPeriodMode('all'); setViewMode('list'); }}>All</button></div>{periodMode !== 'all' && <label>Payable {periodNoun}{periodMode === 'week' ? <input type="week" value={payableWeekValue(weekAnchor)} onChange={event => setWeekAnchor(payableWeekAnchor(event.target.value, todayDate))}/> : <input type="month" value={month} onChange={event => setMonth(event.target.value || currentMonth)}/>}</label>}<button type="button" className="secondary-button" onClick={() => setRefreshVersion(value => value + 1)} disabled={loading}><RefreshCw className={loading ? 'spin' : ''} size={16}/>Refresh</button></div></div>
+    <div className="title-row"><div><p className="eyebrow">MONEY</p><h1>Payables</h1><p>Monitor unpaid credit-card statements, borrowed-loan installments, and outstanding cheques.</p></div><div className="payables-title-actions"><div className="segmented"><button type="button" className={periodMode === 'week' ? 'active' : ''} onClick={() => setPeriodMode('week')}>Week</button><button type="button" className={periodMode === 'month' ? 'active' : ''} onClick={() => setPeriodMode('month')}>Month</button><button type="button" className={periodMode === 'all' ? 'active' : ''} onClick={() => { setPeriodMode('all'); setViewMode('list'); }}>All</button></div>{periodMode !== 'all' && <label>Payable {periodNoun}{periodMode === 'week' ? <input type="week" value={payableWeekValue(weekAnchor)} onChange={event => setWeekAnchor(payableWeekAnchor(event.target.value, todayDate))}/> : <input type="month" value={month} onChange={event => setMonth(event.target.value || currentMonth)}/>}</label>}<button type="button" className="secondary-button" onClick={() => setRefreshVersion(value => value + 1)} disabled={loading}><RefreshCw className={loading ? 'spin' : ''} size={16}/>Refresh</button></div></div>
     <section className="payables-overview"><article className="overall"><span>Overall unpaid payables</span><strong>{peso.format(overallTotal)}</strong><small>All unpaid balances, regardless of due date</small></article><article className="monthly"><span>{periodMode === 'all' ? 'All unpaid items' : `Payable within ${selectedPeriodLabel}`}</span><strong>{peso.format(monthlyTotal)}</strong><small>{monthlyRows.length} due item{monthlyRows.length === 1 ? '' : 's'}{periodMode === 'all' ? ' across all due dates' : ` within this ${periodNoun} only`}</small></article></section>
     <section className="payable-type-grid">{definitions.map(definition => { const TypeIcon = definition.Icon; const count = monthlyRows.filter(item => item.type === definition.key).length; return <button type="button" className={`payable-type-card ${typeFilter === definition.key ? 'active' : ''}`} key={definition.key} onClick={() => setTypeFilter(current => current === definition.key ? 'all' : definition.key)}><span><TypeIcon size={18}/></span><div><small>{definition.label}</small><strong>{peso.format(monthByType[definition.key] || 0)}</strong><em>{count} due this {periodNoun} · {peso.format(overallByType[definition.key] || 0)} overall</em></div></button>; })}</section>
     <section className="panel payables-panel">
       <div className="payables-toolbar payables-calendar-toolbar"><div className="payables-calendar-heading">{periodMode !== 'all' && <div className="payables-month-navigation"><button type="button" aria-label={`Previous ${periodNoun}`} onClick={() => movePeriod(-1)}><ChevronLeft size={17}/></button><button type="button" className="today-button" onClick={goToCurrentPeriod}>Today</button><button type="button" aria-label={`Next ${periodNoun}`} onClick={() => movePeriod(1)}><ChevronRight size={17}/></button></div>}<div><h2>{selectedPeriodLabel}</h2><p>{visibleRows.length} visible due item{visibleRows.length === 1 ? '' : 's'} · {money(visibleRows.reduce((total, item) => total + item.amount, 0), 'PHP')}</p></div></div><div className="payables-view-actions"><div className="payables-view-switch segmented">{periodMode !== 'all' && <button type="button" className={viewMode === 'calendar' ? 'active' : ''} onClick={() => setViewMode('calendar')}><CalendarDays size={14}/>Calendar</button>}<button type="button" className={viewMode === 'list' ? 'active' : ''} onClick={() => setViewMode('list')}><ReceiptText size={14}/>List</button></div><label className="small-search payables-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search account or reference"/></label></div></div>
       <div className="payables-filter-bar"><div className="segmented">{[{ key: 'all', label: 'All' }, ...definitions].map(option => <button type="button" key={option.key} className={typeFilter === option.key ? 'active' : ''} onClick={() => setTypeFilter(option.key)}>{option.label}</button>)}</div><div className="payable-calendar-legend">{definitions.map(definition => <span className={definition.key} key={definition.key}><i/>{definition.label}</span>)}</div></div>
-      {loading && <div className="account-state"><RefreshCw className="spin" size={22}/><h2>Loading payables…</h2><p>Combining credit-card, loan, cheque, and delivery-fee dues.</p></div>}
+      {loading && <div className="account-state"><RefreshCw className="spin" size={22}/><h2>Loading payables…</h2><p>Combining credit-card, loan, and cheque dues.</p></div>}
       {!loading && error && <div className="account-state error-state"><CircleHelp size={22}/><h2>Payables could not be loaded</h2><p>{error}</p></div>}
       {!loading && !error && visibleRows.length === 0 && <div className="account-state"><CheckCircle2 size={23}/><h2>No payables found</h2><p>No unpaid items match {selectedPeriodLabel} and the selected filters.</p></div>}
-      {!loading && !error && visibleRows.length > 0 && viewMode === 'calendar' && <div className={`payable-calendar ${periodMode === 'week' ? 'weekly' : ''}`}><div className="payable-calendar-weekdays">{calendarWeekdays.map(day => <span key={day}>{day}</span>)}</div><div className="payable-calendar-grid">{calendarDays.map(day => { const dayRows = calendarRows[day.iso] || []; const dayTotal = dayRows.reduce((total, item) => total + item.amount, 0); return <div className={`payable-calendar-day ${day.inMonth ? '' : 'outside'} ${day.iso === todayDate ? 'today' : ''}`} key={day.iso}><div className="payable-calendar-date"><span>{day.date.getDate()}</span>{dayRows.length > 0 && <small>{money(dayTotal, 'PHP')}</small>}</div><div className="payable-calendar-events">{dayRows.slice(0, 3).map(item => { const definition = definitions.find(option => option.key === item.type); const calendarTitle = `${definition?.keyword || 'DUE'} · ${item.title}`; return <AppLink href={item.href} className={`payable-calendar-event ${item.type} ${item.dueDate < todayDate ? 'overdue' : ''}`} title={`${calendarTitle} · ${money(item.amount, item.currency)}`} key={item.key}><i/><span>{calendarTitle}</span><strong>{money(item.amount, item.currency)}</strong></AppLink>; })}{dayRows.length > 3 && <button type="button" className="payable-calendar-more" onClick={() => setViewMode('list')}>+{dayRows.length - 3} more</button>}</div></div>; })}</div></div>}
-      {!loading && !error && visibleRows.length > 0 && viewMode === 'list' && <div className="payables-table"><div className="payables-row head"><span>Payable</span><span>Type</span><span>Due date</span><span>Status</span><span>Amount due</span><span/></div>{visibleRows.map(item => { const definition = definitions.find(option => option.key === item.type); const TypeIcon = definition.Icon; const dueDate = new Date(`${item.dueDate}T00:00:00`); const overdue = item.dueDate < todayDate; return <AppLink href={item.href} className={`payables-row ${overdue ? 'overdue' : ''}`} key={item.key}><span><strong>{item.title}</strong><small>{item.detail}</small><em>{item.reference}</em></span><span className="payables-kind"><i><TypeIcon size={15}/></i><strong>{definition.label}</strong></span><span className="payables-date"><strong>{dueDate.toLocaleDateString('en-PH', { day: '2-digit', month: 'short', year: 'numeric' })}</strong><small>{overdue ? 'Past due' : 'Scheduled'}</small></span><span><b className={`payable-status ${overdue ? 'overdue' : item.status}`}>{overdue ? 'Overdue' : humanize(item.status)}</b></span><span className="payables-amount"><strong>{money(item.amount, item.currency)}</strong><small>Unpaid</small></span><span><ChevronRight size={17}/></span></AppLink>; })}</div>}
+      {!loading && !error && visibleRows.length > 0 && viewMode === 'calendar' && <div className={`payable-calendar ${periodMode === 'week' ? 'weekly' : ''}`}><div className="payable-calendar-weekdays">{calendarWeekdays.map(day => <span key={day}>{day}</span>)}</div><div className="payable-calendar-grid">{calendarDays.map(day => { const dayRows = calendarRows[day.iso] || []; const dayTotal = dayRows.reduce((total, item) => total + item.amount, 0); return <div className={`payable-calendar-day ${day.inMonth ? '' : 'outside'} ${day.iso === todayDate ? 'today' : ''}`} key={day.iso}><div className="payable-calendar-date"><span>{day.date.getDate()}</span>{dayRows.length > 0 && <small>{money(dayTotal, 'PHP')}</small>}</div><div className="payable-calendar-events">{dayRows.slice(0, 3).map(item => { const definition = definitions.find(option => option.key === item.type); const calendarTitle = `${definition?.keyword || 'DUE'} · ${item.title}${item.accountHolder ? ` · ${item.accountHolder}` : ''}`; return <AppLink href={item.href} className={`payable-calendar-event ${item.type} ${item.dueDate < todayDate ? 'overdue' : ''}`} title={`${calendarTitle} · ${money(item.amount, item.currency)}`} key={item.key}><i/><span>{calendarTitle}</span><strong>{money(item.amount, item.currency)}</strong></AppLink>; })}{dayRows.length > 3 && <button type="button" className="payable-calendar-more" onClick={() => setViewMode('list')}>+{dayRows.length - 3} more</button>}</div></div>; })}</div></div>}
+      {!loading && !error && visibleRows.length > 0 && viewMode === 'list' && <div className="payables-table"><div className="payables-row head"><span>Payable</span><span>Type</span><span>Due date</span><span>Status</span><span>Amount due</span><span/></div>{visibleRows.map(item => { const definition = definitions.find(option => option.key === item.type); const TypeIcon = definition.Icon; const dueDate = new Date(`${item.dueDate}T00:00:00`); const overdue = item.dueDate < todayDate; return <AppLink href={item.href} className={`payables-row ${overdue ? 'overdue' : ''}`} key={item.key}><span><strong>{item.title}</strong><small>{item.detail}</small>{item.accountHolder && <small>Account holder: {item.accountHolder}</small>}<em>{item.reference}</em></span><span className="payables-kind"><i><TypeIcon size={15}/></i><strong>{definition.label}</strong></span><span className="payables-date"><strong>{dueDate.toLocaleDateString('en-PH', { day: '2-digit', month: 'short', year: 'numeric' })}</strong><small>{overdue ? 'Past due' : 'Scheduled'}</small></span><span><b className={`payable-status ${overdue ? 'overdue' : item.status}`}>{overdue ? 'Overdue' : humanize(item.status)}</b></span><span className="payables-amount"><strong>{money(item.amount, item.currency)}</strong><small>Unpaid</small></span><span><ChevronRight size={17}/></span></AppLink>; })}</div>}
     </section>
   </main>;
 }
@@ -1312,7 +1290,7 @@ function TransfersPage({ onViewHistory }) {
 
       <aside className="panel transfer-preview">
         <p className="eyebrow">TRANSFER PREVIEW</p><h2>{numericAmount > 0 ? money(numericAmount, form.currency) : money(0, form.currency)}</h2>
-        <div className="transfer-route"><span className="account-logo large" style={{background:selectedSource?.color || '#a6627f'}}>{selectedSource?.initials || '?'}</span><div><small>From</small><strong>{selectedSource?.name || 'Choose source'}</strong><span>{humanize(form.transfer_method)}</span></div><ArrowLeftRight size={18}/><span className="account-logo large" style={{background:form.destination_type === 'internal' ? selectedDestination?.color || '#a6627f' : '#3c6d91'}}>{form.destination_type === 'internal' ? selectedDestination?.initials || '?' : <Globe2 size={17}/>}</span><div><small>To</small><strong>{form.destination_type === 'internal' ? selectedDestination?.name || 'Choose account' : form.external_account_name || 'External recipient'}</strong><span>{form.destination_type === 'external' ? form.external_institution_name || 'Outside this portal' : form.currency}</span></div></div>
+        <div className="transfer-route"><span className="account-logo large" style={{background:selectedSource?.color || '#62a694'}}>{selectedSource?.initials || '?'}</span><div><small>From</small><strong>{selectedSource?.name || 'Choose source'}</strong><span>{humanize(form.transfer_method)}</span></div><ArrowLeftRight size={18}/><span className="account-logo large" style={{background:form.destination_type === 'internal' ? selectedDestination?.color || '#62a694' : '#3c6d91'}}>{form.destination_type === 'internal' ? selectedDestination?.initials || '?' : <Globe2 size={17}/>}</span><div><small>To</small><strong>{form.destination_type === 'internal' ? selectedDestination?.name || 'Choose account' : form.external_account_name || 'External recipient'}</strong><span>{form.destination_type === 'external' ? form.external_institution_name || 'Outside this portal' : form.currency}</span></div></div>
         <dl className="transfer-preview-list"><div><dt>Date</dt><dd>{calendarDate(form.transfer_date)}</dd></div><div><dt>Destination</dt><dd>{humanize(form.destination_type)}</dd></div><div><dt>Posting</dt><dd>{form.post ? 'Post now' : 'Save draft'}</dd></div></dl>
         {form.destination_type === 'external' && <p className="transfer-disbursement-note"><ShieldCheck size={15}/>This records the accounting transaction only. The actual bank, wallet, cash, or cheque delivery happens outside this portal unless a provider integration is added.</p>}
       </aside>
@@ -1855,7 +1833,7 @@ function normalizeAccount(account) {
     balanceUpdatedAt: account.balance_updated_at || null,
     mask: account.masked_number || account.account_number_masked || account.mask || account.reference || 'Account details',
     initials: (account.initials || name.split(/\s+/).map(part => part[0]).join('').slice(0, 2)).toUpperCase(),
-    color: account.color || (isCredit ? '#872f42' : '#4c2134'),
+    color: account.color || (isCredit ? '#872f42' : '#214c41'),
   };
 }
 
@@ -3509,20 +3487,7 @@ function CreditCardsPage({ view = 'list' }) {
           const nearestDueDate = card.nearest_payable_due_date ?? card.nearest_due_date;
           const nearestPayable = card.nearest_payable_amount ?? card.next_due_amount ?? 0;
           const amountDue = Number(card.amount_due || 0);
-          const depositBalance = Number(card.deposit_balance || 0);
-          const canPayDue = amountDue > 0 && depositBalance + .00001 >= amountDue;
-          const actionLabel = amountDue <= 0 ? 'No amount due' : canPayDue ? 'Pay due' : `Deposit ${money(Math.max(0, amountDue - depositBalance), card.currency)}`;
-          const performAction = event => {
-            event.preventDefault();
-            event.stopPropagation();
-            if (amountDue <= 0) return;
-            if (canPayDue) {
-              setSettlementError('');
-              setSettleTarget(card);
-            } else {
-              openDeposit(card.id, Math.max(0, amountDue - depositBalance).toFixed(2));
-            }
-          };
+          const actionLabel = amountDue <= 0 ? 'No amount due' : 'Pay due';
           return <AppLink href={pagePath('credit-cards', card.id, { asOf })} className={`credit-list-row status-${status.toLowerCase()}`} key={card.id} role="row" aria-label={`View ${identity.accountName} details`}>
             <span className="credit-list-identity" role="cell"><i><CreditCard size={17}/></i><span><small className="credit-compact-reference">{recordDisplayId('CC', card.id, card.created_at, card.owner_branch_id || card.owner_branch?.id)}</small><strong>{identity.accountName}</strong><small>{identity.institutionName} · {identity.accountNumber} · {card.currency || 'PHP'}</small>{card.source_purchase_order_number && <small className="credit-list-source">{card.source_purchase_order_number} · {card.source_branch_name || 'Company-wide'}</small>}</span></span>
             <span className="credit-list-holder" role="cell"><strong>{identity.accountHolderName}</strong><small>Linked account holder</small></span>
@@ -3532,7 +3497,7 @@ function CreditCardsPage({ view = 'list' }) {
             <span className={`credit-list-payable ${status.toLowerCase()}`} role="cell"><strong>{nearestDueDate ? calendarDate(nearestDueDate) : '—'}</strong><small>{Number(nearestPayable) > 0 ? `${money(nearestPayable, card.currency)} · ${dueCopy}` : dueCopy}</small></span>
             <span className="credit-list-money available" role="cell"><strong>{money(card.available_credit, card.currency)}</strong><small>{card.next_closing_date ? `Closes ${calendarDate(card.next_closing_date)}` : 'No closing date'}</small></span>
             <span className="credit-list-status" role="cell"><em className={`due-status ${status.toLowerCase()}`}>{dueStatusLabels[status] || humanize(status)}</em></span>
-            <span className="credit-list-settle-action" role="cell"><span role="button" tabIndex="0" className="card-edit-transactions-button" onClick={event => { event.preventDefault(); event.stopPropagation(); setEditCard(card); }} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); setEditCard(card); } }}><Pencil size={12}/>Edit transactions</span><span role="button" tabIndex={amountDue > 0 ? 0 : -1} aria-disabled={amountDue <= 0} className={`card-pay-due-button ${canPayDue ? 'ready' : amountDue > 0 ? 'needs-deposit' : 'disabled'}`} onClick={performAction} onKeyDown={event => { if ((event.key === 'Enter' || event.key === ' ') && amountDue > 0) performAction(event); }}>{canPayDue && <ArrowLeftRight size={13}/>} {!canPayDue && amountDue > 0 && <Banknote size={13}/>} {actionLabel}</span></span>
+            <span className="credit-list-settle-action" role="cell"><span role="button" tabIndex="0" className="card-edit-transactions-button" onClick={event => { event.preventDefault(); event.stopPropagation(); setEditCard(card); }} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); setEditCard(card); } }}><Pencil size={12}/>Edit transactions</span><span aria-disabled={amountDue <= 0} className={`card-pay-due-button obligation-pay-button ${amountDue > 0 ? 'ready' : 'disabled'}`}>{amountDue > 0 && <ArrowLeftRight size={13}/>} {actionLabel}</span></span>
             <ChevronRight className="credit-list-chevron" size={17} aria-hidden="true"/>
           </AppLink>;
         })}
@@ -3579,6 +3544,15 @@ function CreditCardAccountDetailPage({ cardId }) {
   const [tab, setTab] = useState('transactions');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const [depositOpen, setDepositOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [postTarget, setPostTarget] = useState(null);
+  const [postAmount, setPostAmount] = useState('');
+  const [postDate, setPostDate] = useState(today);
+  const [posting, setPosting] = useState(false);
+  const [postError, setPostError] = useState('');
 
   useEffect(() => {
     let current = true;
@@ -3594,7 +3568,7 @@ function CreditCardAccountDetailPage({ cardId }) {
     }).catch(requestError => current && setError(requestError.message || 'Credit-card account details could not be loaded.'))
       .finally(() => current && setLoading(false));
     return () => { current = false; };
-  }, [asOf, cardId]);
+  }, [asOf, cardId, refreshVersion]);
 
   if (loading) return <main className="content inner-page card-detail-page"><div className="transaction-state"><RefreshCw className="spin" size={22}/><strong>Loading credit-card account…</strong></div></main>;
   if (error || !card) return <main className="content inner-page card-detail-page"><div className="transaction-state error-state"><CircleHelp size={22}/><strong>Unable to load credit-card account</strong><span>{error}</span><AppLink href={pagePath('credit-cards')} className="secondary-button">Back to credit card accounts</AppLink></div></main>;
@@ -3608,9 +3582,49 @@ function CreditCardAccountDetailPage({ cardId }) {
   const deposited = movementRows.filter(item => item.direction === 'IN_BOUND').reduce((sum, item) => sum + Number(item.amount || item.credit || 0), 0);
   const debited = movementRows.filter(item => item.direction === 'OUT_BOUND').reduce((sum, item) => sum + Number(item.amount || item.debit || 0), 0);
   const paidTransactions = statements.reduce((sum, statement) => sum + (statement.payments || []).length, 0);
+  const depositBalance = Number(card.deposit_balance || 0);
+  const targetBalance = Number(postTarget?.balance_due || 0);
+  const postValue = Number(postAmount || 0);
+  const canPost = Boolean(postTarget && postDate && postValue > 0 && postValue <= targetBalance && postValue <= depositBalance);
+  const openStatementPost = statement => {
+    const balance = Number(statement.balance_due || 0);
+    setPostTarget(statement);
+    setPostAmount(String(Math.min(balance, depositBalance)));
+    setPostDate(today);
+    setPostError('');
+  };
+  const submitStatementPost = async event => {
+    event.preventDefault();
+    if (!canPost || posting) return;
+    setPosting(true);
+    setPostError('');
+    try {
+      const response = await accountingApi.settleCreditCardFromBalance(card.id, {
+        statement_id: postTarget.id,
+        amount: postValue,
+        payment_date: postDate,
+      });
+      const result = response?.data || response;
+      setPostTarget(null);
+      setNotice(`${money(result?.amount ?? postValue, currency)} posted to ${recordDisplayId('CCS', postTarget.id, postTarget.statement_date || postTarget.created_at)} from the card deposit balance.`);
+      setRefreshVersion(value => value + 1);
+    } catch (requestError) {
+      const validationMessage = requestError.details && Object.values(requestError.details).flat()[0];
+      setPostError(validationMessage || requestError.message || 'The deposit could not be posted to this statement.');
+    } finally {
+      setPosting(false);
+    }
+  };
 
   return <main className="content inner-page cheques-page checking-account-detail credit-card-account-detail">
-    <div className="cheque-detail-back"><AppLink href={pagePath('credit-cards')}><ArrowLeft size={15}/>Back to credit card accounts</AppLink></div>
+    <div className="credit-card-detail-toolbar">
+      <div className="cheque-detail-back"><AppLink href={pagePath('credit-cards')}><ArrowLeft size={15}/>Back to credit card accounts</AppLink></div>
+      <div className="credit-card-detail-actions">
+        <button type="button" className="secondary-button" onClick={() => setEditOpen(true)}><Pencil size={15}/>Edit transaction</button>
+        <button type="button" className="primary-button" onClick={() => setDepositOpen(true)}><Plus size={15}/>Deposit</button>
+      </div>
+    </div>
+    {notice && <div className="credit-card-detail-notice" role="status"><CheckCircle2 size={16}/><span>{notice}</span><button type="button" onClick={() => setNotice('')}>Dismiss</button></div>}
     <section className="checking-detail-hero">
       <div><span><CreditCard size={25}/></span><div><p className="eyebrow">CREDIT CARD ACCOUNT</p><h1>{identity.institutionName} · {identity.accountName}</h1><small>{identity.accountHolderName} · {identity.accountNumber} · {currency}</small></div></div>
       <div><small>AVAILABLE CREDIT</small><strong>{money(card.available_credit, currency)}</strong><em>{dueStatusLabels[status] || humanize(status)}</em></div>
@@ -3618,7 +3632,7 @@ function CreditCardAccountDetailPage({ cardId }) {
     <section className="checking-detail-stats">
       <article><span>Outstanding balance</span><strong>{money(card.outstanding_balance, currency)}</strong><small>{statements.filter(statement => Number(statement.balance_due || 0) > 0).length} open statement{statements.filter(statement => Number(statement.balance_due || 0) > 0).length === 1 ? '' : 's'}</small></article>
       <article><span>Paid transactions</span><strong>{paidTransactions}</strong><small>Applied card payments</small></article>
-      <article><span>Deposited</span><strong>{money(deposited, currency)}</strong><small>Inbound in loaded history</small></article>
+      <article className="credit-detail-deposit-balance"><span>Deposit balance</span><strong>{money(depositBalance, currency)}</strong><small>Available to post manually</small></article>
       <article><span>Debited</span><strong>{money(debited, currency)}</strong><small>Outbound in loaded history</small></article>
     </section>
     <section className="panel checking-detail-panel">
@@ -3627,18 +3641,24 @@ function CreditCardAccountDetailPage({ cardId }) {
         <button className={tab === 'movements' ? 'active' : ''} onClick={() => setTab('movements')}><WalletCards size={18}/><span><strong>Deposits &amp; debits</strong><small>Balance movement details</small></span></button>
       </div>
       {tab === 'transactions' ? <div className="checking-transaction-table">
-        <div className="checking-transaction-row head"><span>Statement</span><span>Statement date</span><span>Due date</span><span>Amount</span><span>Status</span></div>
+        <div className="checking-transaction-row credit-statement-row head"><span>Statement</span><span>Statement date</span><span>Due date</span><span>Amount</span><span>Status</span><span>Action</span></div>
         {!statements.length && <div className="checking-empty-row">No credit-card transactions recorded for this account.</div>}
         {statements.map(statement => {
           const statementStatus = String(statement.status || (Number(statement.balance_due || 0) > 0 ? 'open' : 'paid')).toLowerCase();
           const payments = statement.payments || [];
           const expenses = statement.linked_expenses || [];
-          return <div className="checking-transaction-row" key={statement.id}>
+          const balanceDue = Number(statement.balance_due || 0);
+          const hasEnoughDeposit = depositBalance + .00001 >= balanceDue;
+          return <div className="checking-transaction-row credit-statement-row" key={statement.id}>
             <span><strong>{recordDisplayId('CCS', statement.id, statement.statement_date || statement.created_at)}</strong><small>{payments.length} payment{payments.length === 1 ? '' : 's'}{expenses.length ? ` · ${expenses.length} linked expense${expenses.length === 1 ? '' : 's'}` : ''}</small></span>
             <span><strong>{calendarDate(statement.statement_date)}</strong></span>
             <span><strong>{calendarDate(statement.due_date)}</strong><small>{money(statement.balance_due, currency)} remaining</small></span>
             <span className="amount"><strong>{money(statement.total_amount, currency)}</strong></span>
             <span><em className={`due-status ${statementStatus}`}>{humanize(statementStatus)}</em></span>
+            <span className="credit-statement-action">{balanceDue > 0 ? hasEnoughDeposit
+              ? <button type="button" className="primary-button" onClick={() => openStatementPost(statement)}><ArrowLeftRight size={13}/>Post payment</button>
+              : <span className="credit-statement-deposit-required"><CircleHelp size={14}/>Must deposit first</span>
+              : <span className="credit-statement-posted"><CheckCircle2 size={14}/>Posted</span>}</span>
           </div>;
         })}
       </div> : <div className="checking-movement-table">
@@ -3648,6 +3668,15 @@ function CreditCardAccountDetailPage({ cardId }) {
         {movementRows.map(item => <div className="checking-movement-row" key={item.id}><span><strong>{calendarDate(item.entry_date)}</strong><small>{item.journal_number}</small></span><span><strong>{humanize(item.movement_type)}</strong><small>{item.description || item.transaction?.reference || 'Account movement'}</small></span><span><b className={`movement-direction ${item.direction === 'IN_BOUND' ? 'in' : 'out'}`}>{item.direction === 'IN_BOUND' ? <ArrowDownLeft size={13}/> : <ArrowUpRight size={13}/>} {humanize(item.direction)}</b></span><span>{money(item.debit, currency)}</span><span>{money(item.credit, currency)}</span><span className={Number(item.balance_effect || 0) < 0 ? 'negative-money' : 'positive-money'}><strong>{money(item.balance_effect, currency)}</strong></span></div>)}
       </div>}
     </section>
+    {depositOpen && <CreditCardDepositDialog cards={[card]} initialCardId={String(card.id)} onClose={() => setDepositOpen(false)} onDeposited={result => { setDepositOpen(false); setNotice(`${money(result?.amount, result?.currency || currency)} deposited. Select a statement and click Post payment when ready.`); setRefreshVersion(value => value + 1); }}/>} 
+    {editOpen && <CreditCardTransactionEditDialog card={card} onClose={() => setEditOpen(false)} onUpdated={() => { setEditOpen(false); setNotice(`Transaction updated for ${identity.accountName}.`); setRefreshVersion(value => value + 1); }}/>} 
+    {postTarget && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && !posting && setPostTarget(null)}><form className="modal credit-balance-settlement-modal credit-statement-post-modal" onSubmit={submitStatementPost}>
+      <div className="modal-head"><div><p className="eyebrow">POST DEPOSIT TO STATEMENT</p><h2>Post statement payment</h2><p>This consumes the card's unallocated deposit balance and applies it only to the selected statement.</p></div><button type="button" className="icon-button" onClick={() => setPostTarget(null)} disabled={posting}><X size={19}/></button></div>
+      {postError && <div className="payment-form-error card-deposit-error" role="alert"><CircleHelp size={16}/><span>{postError}</span></div>}
+      <div className="credit-settlement-summary"><span>Statement<strong>{recordDisplayId('CCS', postTarget.id, postTarget.statement_date || postTarget.created_at)}</strong></span><span>Statement balance<strong>{money(targetBalance, currency)}</strong></span><span>Deposit balance<strong>{money(depositBalance, currency)}</strong></span><span>Deposit left after posting<strong>{money(Math.max(0, depositBalance - postValue), currency)}</strong></span></div>
+      <div className="credit-statement-post-fields"><label>Amount to post <b>*</b><input type="number" min="0.01" max={Math.min(targetBalance, depositBalance)} step="0.01" value={postAmount} onChange={event => { setPostAmount(event.target.value); setPostError(''); }} required/>{postValue > targetBalance && <small className="account-field-error">Amount cannot exceed the statement balance.</small>}{postValue > depositBalance && <small className="account-field-error">Amount cannot exceed the available deposit balance.</small>}</label><label>Posting date <b>*</b><input type="date" value={postDate} onChange={event => setPostDate(event.target.value)} required/></label></div>
+      <div className="modal-actions"><button type="button" className="text-button" onClick={() => setPostTarget(null)} disabled={posting}>Cancel</button><button type="submit" className="primary-button apply-deposit-confirm" disabled={!canPost || posting}>{posting ? <><RefreshCw className="spin" size={15}/>Posting…</> : <><ArrowLeftRight size={15}/>Post {money(postValue, currency)}</>}</button></div>
+    </form></div>}
   </main>;
 }
 
@@ -3838,7 +3867,7 @@ function CreditCardDetailPage({ cardId, onBack, onAdjust }) {
           <label>Payment method<select value={paymentMethodId} onChange={event => { setPaymentMethodId(event.target.value); setFundingAccountId(''); }} required><option value="">Select payment method first</option>{paymentMethods.map(method => <option key={method.id} value={method.id}>{method.name}</option>)}</select></label>
           <label>Pay from<select value={fundingAccountId} onChange={event => setFundingAccountId(event.target.value)} disabled={!paymentMethodId || fundingAccountsLoading} required><option value="">{!paymentMethodId ? 'Choose payment method first' : fundingAccountsLoading ? 'Loading applicable accounts…' : 'Select financial account'}</option>{compatibleFundingAccounts.map(account => {
             const available = Number(account.availableBalance || 0);
-            return <option key={account.id} value={account.id} disabled={available <= 0} style={{ fontWeight: available > 0 ? 700 : 400, color: available > 0 ? '#29131c' : '#9aa39e' }}>{financialAccountOptionLabel(account, { includeBalance: true })}</option>;
+            return <option key={account.id} value={account.id} disabled={available <= 0} style={{ fontWeight: available > 0 ? 700 : 400, color: available > 0 ? '#132923' : '#9aa39e' }}>{financialAccountOptionLabel(account, { includeBalance: true })}</option>;
           })}</select>{paymentMethodId && !fundingAccountsLoading && compatibleFundingAccounts.length === 0 && <small className="amount-helper">No active financial accounts are available for this method and branch.</small>}</label>
           <label>Payment date<input type="date" value={paymentDate} onChange={event => setPaymentDate(event.target.value)} required/></label>
           <label>Reference <small>Optional</small><input value={reference} onChange={event => setReference(event.target.value)} placeholder="e.g. BANK-SETTLEMENT-1"/></label>
@@ -4643,7 +4672,7 @@ function LoanDetailPage({ loanId, onBack }) {
 <span>
 <em className={`installment-status ${item.status}`}>{humanize(item.status)}</em>
 </span>
-<span>{loan.status === 'active' && !isPaid ? <button type="button" className="loan-installment-action" onClick={() => setPaymentInstallment(item)}>Make payment</button> : '—'}</span>
+<span>{loan.status === 'active' && !isPaid ? <button type="button" className="loan-installment-action obligation-pay-button" onClick={() => setPaymentInstallment(item)}><ArrowLeftRight size={13}/>Pay due</button> : '—'}</span>
 </div>; })}</div>
 </article>
 <aside className="panel loan-side-panel">

@@ -12,7 +12,7 @@
 .payables-title-actions label {
   display: grid;
   gap: 6px;
-  color: #8f4062;
+  color: #408f7a;
   font-size: 10px;
   font-weight: 700;
 }
@@ -21,9 +21,9 @@
   min-width: 180px;
   height: 40px;
   padding: 0 12px;
-  color: #3a1a28;
+  color: #1a3a31;
   background: #fff;
-  border: 1px solid #e3d4db;
+  border: 1px solid #d4e3df;
   border-radius: 9px;
   font: inherit;
   font-size: 12px;
@@ -41,7 +41,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   overflow: hidden;
   border-radius: 16px;
-  box-shadow: 0 14px 34px rgba(65,19,39, 0.12);
+  box-shadow: 0 14px 34px rgba(19,65,53, 0.12);
 }
 
 .payables-overview article {
@@ -54,7 +54,7 @@
 }
 
 .payables-overview .overall {
-  background: linear-gradient(125deg, #411629 0%, #5f1f3b 100%);
+  background: linear-gradient(125deg, #164136 0%, #1f5f4e 100%);
 }
 
 .payables-overview .monthly {
@@ -94,9 +94,9 @@
   min-width: 0;
   padding: 17px;
   text-align: left;
-  color: #3a1a28;
+  color: #1a3a31;
   background: #fff;
-  border: 1px solid #e6dadf;
+  border: 1px solid #dae6e3;
   border-radius: 13px;
   cursor: pointer;
   transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
@@ -165,7 +165,7 @@
   justify-content: space-between;
   gap: 22px;
   padding: 18px 20px;
-  border-bottom: 1px solid #e9dee3;
+  border-bottom: 1px solid #dee9e6;
 }
 
 .payables-toolbar h2 {
@@ -205,8 +205,8 @@
   gap: 16px;
   min-height: 72px;
   padding: 10px 18px;
-  color: #3b1b29;
-  border-bottom: 1px solid #eee5e9;
+  color: #1b3b32;
+  border-bottom: 1px solid #e5eeec;
   text-decoration: none;
   transition: background 140ms ease;
 }
@@ -216,7 +216,7 @@
 }
 
 .payables-row:not(.head):hover {
-  background: #fbf9fa;
+  background: #f9fbfa;
 }
 
 .payables-row.overdue {
@@ -228,7 +228,7 @@
   padding-top: 8px;
   padding-bottom: 8px;
   color: #77877f;
-  background: #f9f7f8;
+  background: #f7f9f8;
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -273,8 +273,8 @@
 .payable-status {
   justify-self: start;
   padding: 5px 8px;
-  color: #6b2543;
-  background: #f3eaee;
+  color: #256b58;
+  background: #eaf3f1;
   border-radius: 999px;
   font-size: 9px;
   font-weight: 800;
@@ -320,7 +320,7 @@
 
 .payables-month-navigation {
   overflow: hidden;
-  border: 1px solid #e3d6dc;
+  border: 1px solid #d6e3e0;
   border-radius: 9px;
 }
 
@@ -330,10 +330,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #58273c;
+  color: #27584b;
   background: #fff;
   border: 0;
-  border-right: 1px solid #e9dfe3;
+  border-right: 1px solid #dfe9e6;
   cursor: pointer;
 }
 
@@ -342,7 +342,7 @@
 }
 
 .payables-month-navigation button:hover {
-  background: #f7f2f4;
+  background: #f2f7f6;
 }
 
 .payables-month-navigation .today-button {
@@ -371,7 +371,7 @@
   gap: 18px;
   padding: 8px 20px;
   background: #fcfbfb;
-  border-bottom: 1px solid #e9dfe3;
+  border-bottom: 1px solid #dfe9e6;
 }
 
 .payable-calendar-legend {
@@ -402,7 +402,7 @@
 .payable-calendar-legend .cheque i,
 .payable-calendar-event.cheque i { background: #d28a36; }
 .payable-calendar-legend .delivery-fee i,
-.payable-calendar-event.delivery-fee i { background: #882b53; }
+.payable-calendar-event.delivery-fee i { background: #2b886f; }
 
 .payable-calendar {
   overflow: auto;
@@ -418,13 +418,13 @@
 
 .payable-calendar-weekdays {
   color: #718078;
-  background: #f9f7f8;
-  border-bottom: 1px solid #e8dde2;
+  background: #f7f9f8;
+  border-bottom: 1px solid #dde8e5;
 }
 
 .payable-calendar-weekdays span {
   padding: 10px 12px;
-  border-right: 1px solid #ebe1e5;
+  border-right: 1px solid #e1ebe8;
   font-size: 10px;
   font-weight: 800;
   text-align: center;
@@ -435,12 +435,12 @@
   min-height: 138px;
   padding: 8px;
   background: #fff;
-  border-right: 1px solid #ebe1e5;
-  border-bottom: 1px solid #ebe1e5;
+  border-right: 1px solid #e1ebe8;
+  border-bottom: 1px solid #e1ebe8;
 }
 
 .payable-calendar-day.outside {
-  background: #faf8f9;
+  background: #f8faf9;
 }
 
 .payable-calendar-day.outside .payable-calendar-date > span {
@@ -448,7 +448,7 @@
 }
 
 .payable-calendar-day.today {
-  box-shadow: inset 0 0 0 2px #7a3151;
+  box-shadow: inset 0 0 0 2px #317a67;
 }
 
 .payable-calendar-date {
@@ -466,7 +466,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #532539;
+  color: #255347;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 800;
@@ -474,7 +474,7 @@
 
 .payable-calendar-day.today .payable-calendar-date > span {
   color: #fff;
-  background: #6b2543;
+  background: #256b58;
 }
 
 .payable-calendar-date small {
@@ -498,7 +498,7 @@
   align-items: center;
   column-gap: 6px;
   padding: 6px 7px;
-  color: #4d2235;
+  color: #224d42;
   background: #eef5ff;
   border-left: 3px solid #456fb2;
   border-radius: 6px;
@@ -507,7 +507,7 @@
 
 .payable-calendar-event.loan { color: #62417c; background: #f5effa; border-left-color: #9a6ac2; }
 .payable-calendar-event.cheque { color: #7a5221; background: #fff4e7; border-left-color: #d28a36; }
-.payable-calendar-event.delivery-fee { color: #65213e; background: #f5ebef; border-left-color: #882b53; }
+.payable-calendar-event.delivery-fee { color: #216553; background: #ebf5f2; border-left-color: #2b886f; }
 .payable-calendar-event.overdue { box-shadow: inset 0 0 0 1px rgba(174, 58, 58, 0.28); }
 
 .payable-calendar-event span,
@@ -533,7 +533,7 @@
 .payable-calendar-more {
   width: max-content;
   padding: 3px 6px;
-  color: #803958;
+  color: #39806d;
   background: transparent;
   border: 0;
   font-size: 10px;

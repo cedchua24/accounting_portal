@@ -8,7 +8,13 @@ const money = value => new Intl.NumberFormat('en-PH', { style: 'currency', curre
 const percentValue = value => Math.max(0, Number(value || 0)) / 100;
 
 export default function ForecastPage() {
-  const [granularity, setGranularity] = useState('weekly');
+  const defaultMonth = useMemo(() => {
+    const date = new Date();
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+  }, []);
+  const [periodScope, setPeriodScope] = useState('week');
+  const [selectedMonth, setSelectedMonth] = useState(defaultMonth);
+  const granularity = periodScope === 'week' ? 'weekly' : 'monthly';
   const [scenario, setScenario] = useState('expected');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -20,7 +26,9 @@ export default function ForecastPage() {
   useEffect(() => {
     let current = true;
     setLoading(true); setError('');
-    accountingApi.cashForecast(`?granularity=${granularity}`)
+    const params = new URLSearchParams({ granularity, scope: periodScope });
+    if (periodScope === 'month') params.set('month', selectedMonth);
+    accountingApi.cashForecast(`?${params.toString()}`)
       .then(result => {
         if (!current) return;
         setData(result);
@@ -36,7 +44,7 @@ export default function ForecastPage() {
       .catch(requestError => current && setError(requestError.message || 'Forecast data could not be loaded.'))
       .finally(() => current && setLoading(false));
     return () => { current = false; };
-  }, [granularity, refreshVersion]);
+  }, [granularity, periodScope, selectedMonth, refreshVersion]);
 
   const scenarioFactor = Number(data?.scenario_factors?.[scenario] ?? 1);
   const forecast = useMemo(() => {
@@ -93,12 +101,13 @@ export default function ForecastPage() {
     setCustomized(true);
     setAssumptions(current => ({ ...current, [event.target.name]: event.target.value }));
   };
-  const switchGranularity = value => {
-    setGranularity(value);
-  };
+  const periodDescription = periodScope === 'week' ? 'this week' : periodScope === 'month' ? 'through the selected month' : 'through all recorded due dates';
+  const duePeriodLabel = periodScope === 'week' ? 'this week' : periodScope === 'month' ? 'through this month' : 'overall';
+  const endingPeriodLabel = periodScope === 'week' ? 'Money left at week-end' : periodScope === 'month' ? 'Money left at month-end' : 'Money left after all recorded dues';
+  const resultsTitle = periodScope === 'week' ? 'This week' : periodScope === 'month' ? 'Selected month' : 'Overall';
 
   return <main className="content inner-page forecast-page">
-    <div className="title-row forecast-title-row"><div><p className="eyebrow">PLANNING</p><h1>Cash forecasting</h1><p>Prepare for every payment due {granularity === 'weekly' ? 'this week' : 'this month'} and see exactly how available money can cover it.</p></div><div className="forecast-title-actions"><div className="forecast-period-switch"><button className={granularity === 'weekly' ? 'active' : ''} onClick={() => switchGranularity('weekly')}>This week</button><button className={granularity === 'monthly' ? 'active' : ''} onClick={() => switchGranularity('monthly')}>This month</button></div><button className="secondary-button" onClick={() => setRefreshVersion(value => value + 1)} disabled={loading}><RefreshCw className={loading ? 'spin' : ''} size={16}/>Refresh</button></div></div>
+    <div className="title-row forecast-title-row"><div><p className="eyebrow">PLANNING</p><h1>Cash forecasting</h1><p>Prepare for every payment due {periodDescription} and see exactly how available money can cover it.</p></div><div className="forecast-title-actions"><div className="forecast-period-switch"><button className={periodScope === 'week' ? 'active' : ''} onClick={() => setPeriodScope('week')}>This week</button><button className={periodScope === 'month' ? 'active' : ''} onClick={() => setPeriodScope('month')}>Month</button><button className={periodScope === 'overall' ? 'active' : ''} onClick={() => setPeriodScope('overall')}>Overall</button></div>{periodScope === 'month' && <label className="forecast-month-choice"><span>Forecast month</span><input type="month" min={defaultMonth} value={selectedMonth} onChange={event => setSelectedMonth(event.target.value || defaultMonth)}/></label>}<button className="secondary-button" onClick={() => setRefreshVersion(value => value + 1)} disabled={loading}><RefreshCw className={loading ? 'spin' : ''} size={16}/>Refresh</button></div></div>
 
     {loading && <section className="panel forecast-state"><RefreshCw className="spin" size={23}/><h2>Building cash forecast…</h2><p>Combining balances, sales history, and all recorded payables.</p></section>}
     {!loading && error && <section className="panel forecast-state error-state"><CircleHelp size={23}/><h2>Forecast unavailable</h2><p>{error}</p><button className="secondary-button" onClick={() => setRefreshVersion(value => value + 1)}>Try again</button></section>}
@@ -106,7 +115,7 @@ export default function ForecastPage() {
       <section className={`forecast-money-overview ${paymentPlan.gap > 0 ? 'needs-funds' : 'fully-funded'}`}>
         <div className="forecast-money-focus">
           <article className="money-ready"><span>Money available now</span><strong>{money(data.current_available_money)}</strong><small>Cash, bank, and e-wallet across {data.liquid_account_count} active account{Number(data.liquid_account_count) === 1 ? '' : 's'}</small></article>
-          <article className="money-due"><span>Total payments due {granularity === 'weekly' ? 'this week' : 'this month'}</span><strong>{money(totals.payments)}</strong><small>{money(totals.known)} is already committed</small></article>
+          <article className="money-due"><span>Total payments due {duePeriodLabel}</span><strong>{money(totals.payments)}</strong><small>{money(totals.known)} is already committed</small></article>
           <article className="money-needed"><span>Still need to prepare</span><strong>{money(paymentPlan.gap)}</strong><small>{paymentPlan.gap > 0 ? 'Additional money required to cover every payment' : 'All recorded payments are covered'}</small></article>
         </div>
         <div className="forecast-funding-status">
@@ -115,7 +124,7 @@ export default function ForecastPage() {
         </div>
         <div className="forecast-money-support">
           <article><span>Expected collections</span><strong>{money(totals.collections)}</strong><small>{scenario} sales scenario</small></article>
-          <article><span>{granularity === 'weekly' ? 'Money left at week-end' : 'Money left at month-end'}</span><strong>{money(endingBalance)}</strong><small>After all forecast payments</small></article>
+          <article><span>{endingPeriodLabel}</span><strong>{money(endingBalance)}</strong><small>After all forecast payments</small></article>
         </div>
       </section>
 
@@ -142,8 +151,8 @@ export default function ForecastPage() {
       </section>
 
       <section className="panel forecast-results">
-        <div className="forecast-results-head"><div><TrendingUp size={19}/><span><h2>{granularity === 'weekly' ? 'This week' : 'This month'} projected position</h2><p>Current money plus expected collections, less all payment needs.</p></span></div><div className="forecast-legend"><span><i className="collection"/>Collections</span><span><i className="payment"/>Payments</span><span><i className="ending"/>Ending money</span></div></div>
-        <div className="forecast-mini-chart">{forecast.map(row => <div className="forecast-chart-column" key={row.key}><div className="forecast-chart-value">{money(row.ending)}</div><div className="forecast-chart-track"><i className={row.ending < 0 ? 'negative' : ''} style={{height: `${Math.max(4, Math.abs(row.ending) / chartMax * 100)}%`}}/></div><small>{granularity === 'weekly' ? row.label.split(' – ')[0] : row.label.replace(/ \d{4}/, '')}</small></div>)}</div>
+        <div className="forecast-results-head"><div><TrendingUp size={19}/><span><h2>{resultsTitle} projected position</h2><p>Current money plus expected collections, less all payment needs.</p></span></div><div className="forecast-legend"><span><i className="collection"/>Collections</span><span><i className="payment"/>Payments</span><span><i className="ending"/>Ending money</span></div></div>
+        <div className="forecast-mini-chart">{forecast.map(row => <div className="forecast-chart-column" key={row.key}><div className="forecast-chart-value">{money(row.ending)}</div><div className="forecast-chart-track"><i className={row.ending < 0 ? 'negative' : ''} style={{height: `${Math.max(4, Math.abs(row.ending) / chartMax * 100)}%`}}/></div><small>{periodScope === 'overall' ? 'Overall' : granularity === 'weekly' ? row.label.split(' – ')[0] : row.label.replace(/ \d{4}/, '')}</small></div>)}</div>
         <div className="forecast-table"><div className="forecast-row head"><span>Period</span><span>Predicted sales</span><span>Cash collections</span><span>Known payables</span><span>Sales-linked payments</span><span>Total payment needed</span><span>Ending money</span></div>{forecast.map(row => <div className={`forecast-row ${row.ending < 0 || row.fundingGap > 0 ? 'at-risk' : ''}`} key={row.key}><span><strong>{row.label}</strong><small>{row.days} forecast day{row.days === 1 ? '' : 's'} · {row.payable_count} committed due{row.payable_count === 1 ? '' : 's'}</small></span><span><strong>{money(row.predictedSales)}</strong><small>{scenario}</small></span><span className="positive"><strong>{money(row.predictedCollections)}</strong><small>{assumptions.collectionRate}% collected</small></span><span><strong>{money(row.knownPayables)}</strong><small>CC {money(row.payables_by_type.credit_cards)} · Loan {money(row.payables_by_type.loans)} · Cheque {money(row.payables_by_type.cheques)} · Delivery {money(row.payables_by_type.delivery_fees)}</small></span><span><strong>{money(row.salesLinkedPayments)}</strong><small>{assumptions.paymentRate}% of predicted sales</small></span><span className="negative"><strong>{money(row.requiredPayments)}</strong><small>Known + sales-linked</small></span><span className={row.ending < 0 ? 'negative' : 'ending'}><strong>{money(row.ending)}</strong>{row.fundingGap > 0 ? <small>Needs {money(row.fundingGap)}</small> : <small>After all payments</small>}</span></div>)}</div>
         {!forecast.length && <div className="forecast-state"><WalletCards size={22}/><h2>No forecast periods</h2></div>}
       </section>

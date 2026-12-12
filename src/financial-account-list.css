@@ -1,0 +1,229 @@
+.financial-account-list {
+  overflow: hidden;
+  margin-bottom: 18px;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.financial-account-list-head,
+.financial-account-list-row {
+  display: grid;
+  grid-template-columns: minmax(250px, 1.5fr) minmax(190px, 1.1fr) minmax(140px, .78fr) minmax(155px, .78fr) minmax(145px, .72fr) 22px;
+  align-items: center;
+  gap: 20px;
+}
+
+.financial-account-list-head {
+  min-height: 42px;
+  padding: 0 20px;
+  color: #718089;
+  background: linear-gradient(90deg, #f2f8f7, #f4f8fa);
+  border-bottom: 1px solid #dbe5e7;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .55px;
+  text-transform: uppercase;
+}
+
+.financial-account-list-head > span:nth-child(4),
+.financial-account-list-head > span:nth-child(5) { text-align: right; }
+
+.financial-account-list-row {
+  position: relative;
+  min-height: 82px;
+  padding: 15px 20px;
+  color: #344850;
+  background: #fff;
+  border-bottom: 1px solid #e6edef;
+  text-decoration: none;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.financial-account-list-row:last-child { border-bottom: 0; }
+
+.financial-account-list-row::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: #2f8b7a;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.financial-account-list-row.credit::before { background: #4e82a1; }
+
+.financial-account-list-row:hover,
+.financial-account-list-row:focus-visible {
+  z-index: 1;
+  background: #f8fcfb;
+  box-shadow: 0 8px 22px rgba(28, 72, 70, .07);
+  outline: 0;
+}
+
+.financial-account-list-row:hover::before,
+.financial-account-list-row:focus-visible::before { opacity: 1; }
+
+.financial-account-identity {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+}
+
+.financial-account-identity > span:last-child { min-width: 0; }
+
+.financial-account-identity small,
+.financial-account-identity strong,
+.financial-account-list-holder small,
+.financial-account-list-holder strong,
+.financial-account-list-number small,
+.financial-account-list-number strong,
+.financial-account-list-balance small,
+.financial-account-list-balance strong,
+.financial-account-list-balance em,
+.financial-account-list-updated small,
+.financial-account-list-updated strong { display: block; }
+
+.financial-account-identity small {
+  margin-bottom: 4px;
+  color: #768890;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .3px;
+  text-transform: uppercase;
+}
+
+.financial-account-identity strong {
+  overflow: hidden;
+  color: #172c35;
+  font: 750 13px 'Manrope';
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.financial-account-list-holder,
+.financial-account-list-number,
+.financial-account-list-balance,
+.financial-account-list-updated { min-width: 0; }
+
+.financial-account-list-holder small,
+.financial-account-list-number small,
+.financial-account-list-balance small,
+.financial-account-list-updated small {
+  display: none;
+  margin-bottom: 4px;
+  color: #85939a;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .35px;
+  text-transform: uppercase;
+}
+
+.financial-account-list-holder strong,
+.financial-account-list-number strong {
+  overflow: hidden;
+  color: #39505a;
+  font-size: 10.5px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.financial-account-list-number strong {
+  color: #2c5e59;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 10px;
+}
+
+.financial-account-list-balance,
+.financial-account-list-updated { text-align: right; }
+
+.financial-account-list-balance > small,
+.financial-account-list-updated > small { display: block; }
+
+.financial-account-list-balance strong {
+  color: #172c35;
+  font: 800 14px 'Manrope';
+  font-variant-numeric: tabular-nums;
+}
+
+.financial-account-list-balance em {
+  margin-top: 3px;
+  color: #5e7d84;
+  font-size: 8.5px;
+  font-style: normal;
+}
+
+.financial-account-list-updated strong {
+  color: #687b84;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.financial-account-list-arrow {
+  color: #607a82;
+  transition: color 150ms ease, transform 150ms ease;
+}
+
+.financial-account-list-row:hover .financial-account-list-arrow {
+  color: #247466;
+  transform: translateX(2px);
+}
+
+@media (max-width: 1050px) {
+  .financial-account-list-head { display: none; }
+
+  .financial-account-list-row {
+    grid-template-columns: minmax(230px, 1.2fr) minmax(170px, 1fr) minmax(145px, .8fr) 22px;
+  }
+
+  .financial-account-list-number,
+  .financial-account-list-updated { display: none; }
+
+  .financial-account-list-holder small,
+  .financial-account-list-balance small { display: block; }
+}
+
+@media (max-width: 680px) {
+  .financial-account-list {
+    overflow: visible;
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+
+  .financial-account-list-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 13px 18px;
+    min-height: 0;
+    margin-bottom: 10px;
+    padding: 16px 42px 16px 16px;
+    border: 1px solid #dbe5e7;
+    border-radius: 12px;
+    box-shadow: 0 6px 18px rgba(28, 61, 72, .045);
+  }
+
+  .financial-account-list-row:last-child { border-bottom: 1px solid #dbe5e7; }
+  .financial-account-identity { grid-column: 1 / -1; }
+  .financial-account-list-holder { grid-column: 1 / -1; }
+  .financial-account-list-balance { text-align: left; }
+
+  .financial-account-list-number,
+  .financial-account-list-updated { display: none; }
+
+  .financial-account-list-holder small,
+  .financial-account-list-balance small { display: block; }
+
+  .financial-account-list-arrow {
+    position: absolute;
+    top: 50%;
+    right: 15px;
+    transform: translateY(-50%);
+  }
+
+  .financial-account-list-row:hover .financial-account-list-arrow {
+    transform: translate(2px, -50%);
+  }
+}

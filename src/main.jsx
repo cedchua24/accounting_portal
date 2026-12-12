@@ -23,6 +23,8 @@ import './dashboard-card-activity.css';
 import './delivery-payables.css';
 import './modal-readability.css';
 import './sidebar-theme.css';
+import './accounting-theme.css';
+import './financial-account-list.css';
 import { accountingApi, authApi } from './api.js';
 import DeliveryPayablesPage from './delivery-payables.jsx';
 import ForecastPage from './forecast.jsx';
@@ -2113,8 +2115,12 @@ function AccountsPage({ onSelectAccount, onAddAccount }) {
 
   const savingsTotal = accounts.filter(account => !account.isCredit).reduce((sum, account) => sum + account.availableMoneyBalance, 0);
   const creditLimitTotal = accounts.filter(account => account.isCredit).reduce((sum, account) => sum + (account.creditLimit || 0), 0);
-  const sortedAccounts = [...accounts].sort((left, right) => right.currentBalance - left.currentBalance
-    || left.name.localeCompare(right.name, 'en', { sensitivity: 'base' }));
+  const accountSortBalance = account => {
+    const balance = Number(account.currentBalance);
+    return Number.isFinite(balance) ? balance : Number.NEGATIVE_INFINITY;
+  };
+  const sortedAccounts = [...accounts].sort((left, right) => accountSortBalance(right) - accountSortBalance(left)
+    || String(left.name || '').localeCompare(String(right.name || ''), 'en', { sensitivity: 'base' }));
 
   return <main className="content inner-page">
     <div className="title-row"><div><p className="eyebrow">MONEY</p><h1>Financial accounts</h1><p>One source of truth for bank, cash, e-wallet, and credit accounts.</p></div><AppLink href={pagePath('accounts', null, { view: 'new' })} className="secondary-button"><Plus size={17}/>Add account</AppLink></div>
@@ -2129,7 +2135,17 @@ function AccountsPage({ onSelectAccount, onAddAccount }) {
     {loading && <section className="panel account-state"><RefreshCw className="spin" size={22}/><h2>Loading financial accounts…</h2><p>Fetching your latest posted balances.</p></section>}
     {!loading && error && <section className="panel account-state error-state"><CircleHelp size={24}/><h2>Financial accounts could not be loaded</h2><p>{error.status === 401 ? 'Your accounting API session is not authorized. Please ask an administrator to check the shared authentication setup.' : error.message || 'Could not load financial accounts.'}</p><button className="secondary-button" onClick={() => setAuthVersion(version => version + 1)}><RefreshCw size={16}/>Try again</button></section>}
     {!loading && !error && accounts.length === 0 && <section className="panel account-state"><Landmark size={24}/><h2>{accountFilter || userAccountFilter ? 'No matching financial accounts' : 'No financial accounts yet'}</h2><p>{accountFilter || userAccountFilter ? 'Try a different payment method or user account.' : 'Add an account to start tracking current balances and credit limits.'}</p></section>}
-    {!loading && !error && accounts.length > 0 && <section className="account-cards account-list-page">{sortedAccounts.map(a => <AppLink href={pagePath('accounts', a.id)} key={a.id} className="big-account-card"><span className="account-logo large" style={{background:a.color}}>{a.initials}</span><span><small>{a.type}</small><strong>{a.name}</strong><em className="financial-account-holder">Account holder name: <b>{a.holderName}</b></em><em className="financial-account-number">Account number: <b>{a.accountNumber}</b></em></span><span className="card-balance"><small>{a.isCredit ? 'Outstanding balance' : 'Current balance'}</small><strong className={!a.isCredit && a.balance < 0 ? 'red' : ''}>{peso.format(a.currentBalance)}</strong>{a.isCredit && <em>Available {peso.format(a.availableBalance)}</em>}<em className="balance-updated">{balanceUpdatedLabel(a.balanceUpdatedAt)}</em></span><ChevronRight size={18}/></AppLink>)}</section>}
+    {!loading && !error && accounts.length > 0 && <section className="financial-account-list panel" aria-label="Financial accounts list">
+      <div className="financial-account-list-head" aria-hidden="true"><span>Account</span><span>Account holder</span><span>Account number</span><span>Balance ↓</span><span>Last updated</span><span/></div>
+      {sortedAccounts.map(a => <AppLink href={pagePath('accounts', a.id)} key={a.id} className={`financial-account-list-row ${a.isCredit ? 'credit' : 'cash'}`}>
+        <span className="financial-account-identity"><span className="account-logo large" style={{background:a.color}}>{a.initials}</span><span><small>{a.type}</small><strong>{a.name}</strong></span></span>
+        <span className="financial-account-list-holder"><small>Account holder</small><strong>{a.holderName}</strong></span>
+        <span className="financial-account-list-number"><small>Account number</small><strong>{a.accountNumber}</strong></span>
+        <span className="financial-account-list-balance"><small>{a.isCredit ? 'Outstanding balance' : 'Current balance'}</small><strong className={!a.isCredit && a.balance < 0 ? 'red' : ''}>{peso.format(a.currentBalance)}</strong>{a.isCredit && <em>Available {peso.format(a.availableBalance)}</em>}</span>
+        <span className="financial-account-list-updated"><small>Last updated</small><strong>{balanceUpdatedLabel(a.balanceUpdatedAt).replace(/^Updated\s+/i, '')}</strong></span>
+        <ChevronRight className="financial-account-list-arrow" size={18}/>
+      </AppLink>)}
+    </section>}
   </main>;
 }
 

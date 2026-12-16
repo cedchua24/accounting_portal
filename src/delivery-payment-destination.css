@@ -1,0 +1,215 @@
+.delivery-payment-modal {
+  width: min(820px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+}
+
+.delivery-payment-heading-summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 7px;
+}
+
+.delivery-payment-heading-summary span,
+.delivery-payment-heading-summary strong {
+  display: inline-flex;
+  align-items: center;
+  min-height: 25px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  font-size: 9px;
+  line-height: 1;
+}
+
+.delivery-payment-heading-summary span {
+  border: 1px solid #d7e2df;
+  background: #f5f8f7;
+  color: #64736e;
+  font-weight: 700;
+}
+
+.delivery-payment-heading-summary strong {
+  border: 1px solid #efcf9e;
+  background: #fff4df;
+  color: #9a5617;
+  font-weight: 850;
+}
+
+.delivery-payment-section {
+  --section-accent: #2d7461;
+  --section-soft: #f1f8f6;
+  --section-border: #cfe3dc;
+  position: relative;
+  padding: 15px 16px 16px;
+  border: 1px solid var(--section-border);
+  border-left: 4px solid var(--section-accent);
+  border-radius: 12px;
+  background: var(--section-soft);
+  box-shadow: 0 2px 7px rgba(31, 63, 54, .035);
+}
+
+.delivery-payment-section:first-child {
+  padding-top: 15px;
+}
+
+.delivery-payment-section + .delivery-payment-section {
+  margin-top: 12px;
+}
+
+.delivery-payment-from {
+  --section-accent: #18745f;
+  --section-soft: #f0f8f5;
+  --section-border: #c9e1da;
+}
+
+.delivery-payment-to {
+  --section-accent: #a7601f;
+  --section-soft: #fff8ee;
+  --section-border: #efd8b9;
+}
+
+.delivery-payment-details {
+  --section-accent: #496993;
+  --section-soft: #f4f7fc;
+  --section-border: #d5dfed;
+}
+
+.delivery-payment-section-title {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 9px;
+  align-items: center;
+  margin-bottom: 11px;
+}
+
+.delivery-payment-section-title span {
+  grid-row: 1 / 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 58px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: var(--section-accent);
+  color: #fff;
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: .8px;
+}
+
+.delivery-payment-section-title strong {
+  color: var(--section-accent);
+  font: 700 11px 'Manrope';
+}
+
+.delivery-payment-section-title small {
+  color: #6f7c76;
+  font-size: 8.5px;
+}
+
+.delivery-payment-section .delivery-payment-grid label {
+  color: #3f514b;
+}
+
+.delivery-payment-section .delivery-payment-grid input,
+.delivery-payment-section .delivery-payment-grid select {
+  background: #fff;
+  border-color: color-mix(in srgb, var(--section-accent) 24%, #dce5e2);
+}
+
+.delivery-payment-section .delivery-payment-grid input:focus,
+.delivery-payment-section .delivery-payment-grid select:focus {
+  border-color: var(--section-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--section-accent) 12%, transparent);
+}
+
+.delivery-payment-section .delivery-payment-grid .delivery-fixed-provider:disabled {
+  border-color: #deb983;
+  background: #fff3df;
+  color: #8c4d15;
+  font-weight: 800;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.delivery-payment-section .delivery-payment-grid .delivery-fee-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 9px 12px;
+  border: 1px solid #cbd8e8;
+  border-radius: 9px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.delivery-payment-section .delivery-payment-grid .delivery-fee-toggle input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: #496993;
+  box-shadow: none;
+  flex: 0 0 auto;
+}
+
+.delivery-fee-toggle span,
+.delivery-fee-toggle strong,
+.delivery-fee-toggle small {
+  display: block;
+}
+
+.delivery-fee-toggle strong {
+  color: #35557e;
+  font-size: 10px;
+}
+
+.delivery-fee-toggle small {
+  margin-top: 2px;
+  color: #7a8798;
+  font-size: 8px;
+  font-weight: 500;
+}
+
+.delivery-fee-amount {
+  animation: delivery-fee-reveal .16s ease-out;
+}
+
+@keyframes delivery-fee-reveal {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.delivery-cash-destination {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid #d9e6e3;
+  border-radius: 9px;
+  background: #f7faf9;
+  color: #607168;
+  font-size: 9px;
+}
+
+.delivery-cash-destination svg {
+  flex: 0 0 auto;
+  color: #3c8672;
+}
+
+@media (max-width: 680px) {
+  .delivery-payment-heading-summary {
+    flex-wrap: wrap;
+  }
+
+  .delivery-payment-section {
+    padding: 13px;
+  }
+
+  .delivery-payment-section-title {
+    grid-template-columns: auto 1fr;
+  }
+}

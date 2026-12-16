@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import { accountingApi } from './api.js';
 import { financialAccountOptionLabel } from './financial-account-labels.js';
+import './delivery-payment-destination.css';
 
 const peso = new Intl.NumberFormat('en-PH', {
   style: 'currency',
@@ -52,9 +53,13 @@ const providerPayoutMethodLabel = type => ({
 function ProviderPaymentModal({ allocation, close, paid }) {
   const remaining = remainingAmount(allocation);
   const [options, setOptions] = useState({ payment_methods: [], financial_accounts: [] });
+  const [institutions, setInstitutions] = useState([]);
   const [form, setForm] = useState({
     payment_method_id: '', financial_account_id: '', amount: String(remaining),
+    include_transaction_fee: false, transaction_fee: '',
     payment_date: today(), reference: '', notes: '',
+    recipient_name: allocation.provider_name || '', destination_institution: '',
+    destination_account_name: '', destination_account_identifier: '',
   });
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -63,11 +68,18 @@ function ProviderPaymentModal({ allocation, close, paid }) {
   useEffect(() => {
     let current = true;
     setLoading(true);
-    accountingApi.customerPaymentExcessSettlementOptions(allocation.id)
-      .then(response => current && setOptions({
-        payment_methods: (response?.payment_methods || []).filter(method => providerPayoutMethodTypes.includes(method.type)),
-        financial_accounts: response?.financial_accounts || [],
-      }))
+    Promise.all([
+      accountingApi.customerPaymentExcessSettlementOptions(allocation.id),
+      accountingApi.financialInstitutions('?active=1'),
+    ])
+      .then(([response, institutionResponse]) => {
+        if (!current) return;
+        setOptions({
+          payment_methods: (response?.payment_methods || []).filter(method => providerPayoutMethodTypes.includes(method.type)),
+          financial_accounts: response?.financial_accounts || [],
+        });
+        setInstitutions(records(institutionResponse));
+      })
       .catch(requestError => current && setError(requestError.message || 'Payment options could not be loaded.'))
       .finally(() => current && setLoading(false));
     return () => { current = false; };
@@ -75,12 +87,17 @@ function ProviderPaymentModal({ allocation, close, paid }) {
 
   const selectedMethod = options.payment_methods.find(method => String(method.id) === String(form.payment_method_id));
   const compatibleKinds = selectedMethod?.compatible_funding_account_kinds || [];
+  const requiresExternalAccount = Boolean(selectedMethod && selectedMethod.type !== 'cash');
+  const destinationInstitutions = institutions.filter(institution => institution.type !== 'cash');
   const compatibleAccounts = options.financial_accounts.filter(account => (
     compatibleKinds.length === 0 || compatibleKinds.includes(account.kind)
   ));
 
   const chooseMethod = value => setForm(current => ({
-    ...current, payment_method_id: value, financial_account_id: '',
+    ...current,
+    payment_method_id: value,
+    financial_account_id: '',
+    destination_institution: '',
   }));
 
   const submit = async event => {
@@ -92,9 +109,14 @@ function ProviderPaymentModal({ allocation, close, paid }) {
         financial_account_id: Number(form.financial_account_id),
         payment_method_id: Number(form.payment_method_id),
         amount: Number(form.amount),
+        transaction_fee: form.include_transaction_fee ? Number(form.transaction_fee || 0) : 0,
         payment_date: form.payment_date,
         reference: form.reference || null,
         notes: form.notes || null,
+        recipient_name: form.recipient_name,
+        destination_institution: requiresExternalAccount ? form.destination_institution : null,
+        destination_account_name: requiresExternalAccount ? form.destination_account_name : null,
+        destination_account_identifier: requiresExternalAccount ? form.destination_account_identifier : null,
       });
       paid();
     } catch (requestError) {
@@ -107,21 +129,41 @@ function ProviderPaymentModal({ allocation, close, paid }) {
   return <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && close()}>
     <section className="modal delivery-payment-modal" role="dialog" aria-modal="true" aria-labelledby="delivery-payment-title">
       <div className="modal-head">
-        <div><p className="eyebrow">DELIVERY PROVIDER PAYOUT</p><h2 id="delivery-payment-title">Pay {allocation.provider_name || 'delivery provider'}</h2><p>{allocation.sales_invoice?.number || `Order ${allocation.sales_invoice_id}`} · {peso.format(remaining)} outstanding</p></div>
+        <div><p className="eyebrow">DELIVERY PROVIDER PAYOUT</p><h2 id="delivery-payment-title">Pay {allocation.provider_name || 'delivery provider'}</h2><div className="delivery-payment-heading-summary"><span>{allocation.sales_invoice?.number || `Order ${allocation.sales_invoice_id}`}</span><strong>{peso.format(remaining)} outstanding</strong></div></div>
         <button type="button" className="icon-button" onClick={close} aria-label="Close"><X size={18}/></button>
       </div>
       <form onSubmit={submit}>
-        <div className="delivery-payment-grid">
-          <label>Payment method<select value={form.payment_method_id} onChange={event => chooseMethod(event.target.value)} disabled={loading} required><option value="">{loading ? 'Loading methods…' : 'Select Cash, E-wallet, or Bank transfer'}</option>{options.payment_methods.map(method => <option key={method.id} value={method.id}>{providerPayoutMethodLabel(method.type)}</option>)}</select></label>
-          <label>Pay from account<select value={form.financial_account_id} onChange={event => setForm(current => ({ ...current, financial_account_id: event.target.value }))} disabled={!form.payment_method_id || loading} required><option value="">{!form.payment_method_id ? 'Choose payment method first' : compatibleAccounts.length ? 'Select financial account' : 'No compatible accounts'}</option>{compatibleAccounts.map(account => <option key={account.id} value={account.id}>{financialAccountOptionLabel(account, { includeBalance: true, balance: 'current' })}</option>)}</select></label>
-          <label>Amount<input type="number" min="0.0001" max={remaining} step="0.0001" value={form.amount} onChange={event => setForm(current => ({ ...current, amount: event.target.value }))} required/></label>
-          <label>Payment date<input type="date" value={form.payment_date} onChange={event => setForm(current => ({ ...current, payment_date: event.target.value }))} required/></label>
-          <label>Reference<input value={form.reference} onChange={event => setForm(current => ({ ...current, reference: event.target.value }))} placeholder="Bank, wallet, or rider reference"/></label>
-          <label>Notes<input value={form.notes} onChange={event => setForm(current => ({ ...current, notes: event.target.value }))} placeholder="Optional payout note"/></label>
+        <div className="delivery-payment-section delivery-payment-from">
+          <div className="delivery-payment-section-title"><span>FROM</span><strong>Our financial account</strong><small>Select how company money will be released.</small></div>
+          <div className="delivery-payment-grid">
+            <label>Payment method<select value={form.payment_method_id} onChange={event => chooseMethod(event.target.value)} disabled={loading} required><option value="">{loading ? 'Loading methods…' : 'Select Cash, E-wallet, or Bank transfer'}</option>{options.payment_methods.map(method => <option key={method.id} value={method.id}>{providerPayoutMethodLabel(method.type)}</option>)}</select></label>
+            <label>Pay from account<select value={form.financial_account_id} onChange={event => setForm(current => ({ ...current, financial_account_id: event.target.value }))} disabled={!form.payment_method_id || loading} required><option value="">{!form.payment_method_id ? 'Choose payment method first' : compatibleAccounts.length ? 'Select financial account' : 'No compatible accounts'}</option>{compatibleAccounts.map(account => <option key={account.id} value={account.id}>{financialAccountOptionLabel(account, { includeBalance: true, balance: 'current' })}</option>)}</select></label>
+          </div>
         </div>
-        <div className="delivery-payment-preview"><Truck size={17}/><span><strong>{peso.format(Number(form.amount || 0))}</strong> will reduce Delivery Fees Payable and the selected financial account.</span></div>
+        <div className="delivery-payment-section delivery-payment-to">
+          <div className="delivery-payment-section-title"><span>TO</span><strong>External provider details</strong><small>Record exactly who receives the Lalamove payout.</small></div>
+          <div className="delivery-payment-grid">
+            <label>Recipient / provider <small>Fixed from payable</small><input className="delivery-fixed-provider" value={form.recipient_name} disabled aria-disabled="true"/></label>
+            {requiresExternalAccount && <label>Financial institution<select value={form.destination_institution} onChange={event => setForm(current => ({ ...current, destination_institution: event.target.value }))} required><option value="">Select financial institution</option>{destinationInstitutions.map(institution => <option key={institution.id} value={institution.name}>{institution.name}</option>)}</select></label>}
+            {requiresExternalAccount && <label>Account name<input value={form.destination_account_name} onChange={event => setForm(current => ({ ...current, destination_account_name: event.target.value }))} placeholder="Registered account name" required/></label>}
+            {requiresExternalAccount && <label>Account number<input value={form.destination_account_identifier} onChange={event => setForm(current => ({ ...current, destination_account_identifier: event.target.value }))} placeholder="Enter account number" required/></label>}
+            {selectedMethod?.type === 'cash' && <div className="delivery-cash-destination"><Truck size={16}/><span>Cash will be released directly to the provider or rider named above.</span></div>}
+          </div>
+        </div>
+        <div className="delivery-payment-section delivery-payment-details">
+          <div className="delivery-payment-section-title"><span>PAYMENT</span><strong>Transaction details</strong><small>Complete the amount, date, and external proof.</small></div>
+          <div className="delivery-payment-grid">
+            <label>Amount<input type="number" min="0.0001" max={remaining} step="0.0001" value={form.amount} onChange={event => setForm(current => ({ ...current, amount: event.target.value }))} required/></label>
+            <label className="delivery-fee-toggle"><input type="checkbox" checked={form.include_transaction_fee} onChange={event => setForm(current => ({ ...current, include_transaction_fee: event.target.checked, transaction_fee: event.target.checked ? current.transaction_fee : '' }))}/><span><strong>Add transaction fee</strong><small>Optional · record it as a separate expense</small></span></label>
+            {form.include_transaction_fee && <label className="delivery-fee-amount">Transaction fee<input type="number" min="0.0001" step="0.0001" value={form.transaction_fee} onChange={event => setForm(current => ({ ...current, transaction_fee: event.target.value }))} placeholder="0.00" required/></label>}
+            <label>Payment date<input type="date" value={form.payment_date} onChange={event => setForm(current => ({ ...current, payment_date: event.target.value }))} required/></label>
+            <label>External reference<input value={form.reference} onChange={event => setForm(current => ({ ...current, reference: event.target.value }))} placeholder="Bank, wallet, or rider reference" required={requiresExternalAccount}/></label>
+            <label>Notes<input value={form.notes} onChange={event => setForm(current => ({ ...current, notes: event.target.value }))} placeholder="Optional payout note"/></label>
+          </div>
+        </div>
+        <div className="delivery-payment-preview"><Truck size={17}/><span><strong>{peso.format(Number(form.amount || 0))}</strong> will reduce Delivery Fees Payable.{form.include_transaction_fee && Number(form.transaction_fee || 0) > 0 && <> The <strong>{peso.format(Number(form.transaction_fee))}</strong> fee will be recorded as an expense.</>} <strong>{peso.format(Number(form.amount || 0) + (form.include_transaction_fee ? Number(form.transaction_fee || 0) : 0))}</strong> total will leave the selected financial account.</span></div>
         {error && <div className="delivery-message error"><CircleHelp size={16}/><span>{error}</span></div>}
-        <div className="modal-actions"><button type="button" className="secondary-button" onClick={close}>Cancel</button><button className="primary-button" disabled={loading || submitting || !form.payment_method_id || !form.financial_account_id}>{submitting ? <><RefreshCw className="spin" size={15}/>Recording…</> : <><CreditCard size={15}/>Record provider payment</>}</button></div>
+        <div className="modal-actions"><button type="button" className="secondary-button" onClick={close}>Cancel</button><button className="primary-button" disabled={loading || submitting || !form.payment_method_id || !form.financial_account_id || !form.recipient_name.trim() || (form.include_transaction_fee && Number(form.transaction_fee || 0) <= 0) || (requiresExternalAccount && (!form.destination_institution.trim() || !form.destination_account_name.trim() || !form.destination_account_identifier.trim() || !form.reference.trim()))}>{submitting ? <><RefreshCw className="spin" size={15}/>Recording…</> : <><CreditCard size={15}/>Record provider payment</>}</button></div>
       </form>
     </section>
   </div>;

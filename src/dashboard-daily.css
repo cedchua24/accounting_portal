@@ -4,7 +4,7 @@
   gap: 7px;
 }
 
-.daily-date-control > button,
+as .daily-date-control>button,
 .daily-date-control label {
   height: 40px;
   color: #377a68;
@@ -13,17 +13,17 @@
   border-radius: 9px;
 }
 
-.daily-date-control > button {
+.daily-date-control>button {
   display: grid;
   width: 40px;
   place-items: center;
 }
 
-.daily-date-control > button:first-child svg {
+.daily-date-control>button:first-child svg {
   transform: rotate(90deg);
 }
 
-.daily-date-control > button:nth-of-type(2) svg {
+.daily-date-control>button:nth-of-type(2) svg {
   transform: rotate(-90deg);
 }
 
@@ -92,7 +92,7 @@
 
 .due-filter-bar select:focus {
   border-color: #549483;
-  box-shadow: 0 0 0 3px rgba(44,112,94, 0.08);
+  box-shadow: 0 0 0 3px rgba(44, 112, 94, 0.08);
 }
 
 .due-filter-bar button {
@@ -139,7 +139,7 @@
   border-radius: 12px;
 }
 
-.daily-movement-grid article > span {
+.daily-movement-grid article>span {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -148,7 +148,7 @@
   font-weight: 700;
 }
 
-.daily-movement-grid article > strong {
+.daily-movement-grid article>strong {
   overflow: hidden;
   font: 700 19px 'Manrope', sans-serif;
   letter-spacing: -0.5px;
@@ -156,7 +156,7 @@
   white-space: nowrap;
 }
 
-.daily-movement-grid article > small {
+.daily-movement-grid article>small {
   color: #87938d;
   font-size: 9px;
   line-height: 1.4;
@@ -166,8 +166,8 @@
   border-top: 3px solid #459983;
 }
 
-.daily-movement-grid .in > span,
-.daily-movement-grid .in > strong {
+.daily-movement-grid .in>span,
+.daily-movement-grid .in>strong {
   color: #307663;
 }
 
@@ -175,8 +175,8 @@
   border-top: 3px solid #d59b55;
 }
 
-.daily-movement-grid .out > span,
-.daily-movement-grid .out > strong {
+.daily-movement-grid .out>span,
+.daily-movement-grid .out>strong {
   color: #9a642b;
 }
 
@@ -187,12 +187,12 @@
   border-top: 3px solid #94d9c7;
 }
 
-.daily-movement-grid .net > span,
-.daily-movement-grid .net > small {
+.daily-movement-grid .net>span,
+.daily-movement-grid .net>small {
   color: rgba(255, 255, 255, 0.72);
 }
 
-.daily-movement-grid .net > strong {
+.daily-movement-grid .net>strong {
   color: #fff;
 }
 
@@ -243,6 +243,7 @@
 }
 
 @media (max-width: 900px) {
+
   .daily-movement-grid,
   .daily-activity-panel .activity-list {
     grid-template-columns: 1fr;

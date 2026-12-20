@@ -11,6 +11,7 @@ export const pagePaths = {
   'user-accounts': '/user-accounts',
   accounts: '/financial-accounts',
   payments: '/payments',
+  'voided-payments': '/payments/voided',
   refunds: '/customer-refunds',
   'refund-list': '/customer-refunds/list',
   'upcoming-dues': '/upcoming-dues',

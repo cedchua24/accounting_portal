@@ -62,6 +62,15 @@ export const bakingStoreApi = {
 export const accountingApi = {
   cashForecast: (params = '') => request(`/forecast/cash${params}`),
   collections: (params = '') => request(`/collections${params}`),
+  unidentifiedReceipts: (params = '') => request(`/unidentified-receipts${params}`),
+  createUnidentifiedReceipt: (payload) => request('/unidentified-receipts', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }),
+  resolveUnidentifiedReceipt: (id, payload) => request(`/unidentified-receipts/${id}/resolve`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }),
   dashboardTotalCashBalance: (dayFrom, dayTo) => {
     const params = new URLSearchParams();
     if (dayFrom) params.set('day_from', dayFrom);
@@ -238,6 +247,7 @@ export const accountingApi = {
   accountMovements: (id, params = '') => request(`/financial-accounts/${id}/movements${params}`),
   payments: (type) => request(`/payments?type=${type}`),
   paymentRecords: (params = '') => request(`/payments${params}`),
+  voidedPayments: (params = '') => request(`/payments/voided${params}`),
   obligations: (params = '') => request(`/payment-obligations${params}`),
   customerPaymentExcessAllocations: (params = '') => request(`/customer-payment-excess-allocations${params}`),
   customerPaymentExcessSettlementOptions: (id) => request(`/customer-payment-excess-allocations/${id}/settlement-options`),

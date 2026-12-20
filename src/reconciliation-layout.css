@@ -1,0 +1,81 @@
+.reconciliation-row {
+  grid-template-columns: 1.45fr 1.35fr .8fr .75fr .8fr .65fr;
+}
+
+.reconciliation-summary {
+  grid-template-columns: 1.15fr 1fr 1fr 1fr;
+}
+
+.reconciliation-summary .personal-money {
+  background: #eef7ff;
+  border-color: #b9d4e8;
+  border-top-color: #467ca4;
+}
+
+.reconciliation-summary .personal-money svg,
+.reconciliation-summary .personal-money strong {
+  color: #376d94;
+}
+
+.resolution-choice {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+.resolution-choice label.personal-choice.selected {
+  border-color: #477fa7;
+  background: #eef7ff;
+}
+
+.reversal-warning.personal-warning {
+  background: #eef7ff;
+  border-color: #b9d4e8;
+  color: #37637f;
+}
+
+.reconciliation-row.personal {
+  box-shadow: inset 3px 0 #477fa7;
+}
+
+.receipt-status.personal {
+  background: #e5f2fc;
+  color: #376d94;
+}
+
+.reconciliation-row.deduction.open {
+  box-shadow: inset 3px 0 #c34c4c;
+}
+
+.receipt-amount.negative {
+  color: #b53e3e;
+}
+
+@media (max-width: 1000px) {
+  .reconciliation-summary,
+  .resolution-choice {
+    grid-template-columns: 1fr;
+  }
+
+  .reconciliation-row {
+    grid-template-columns: 1.25fr 1fr .8fr .7fr;
+  }
+
+  .reconciliation-row > span:nth-child(3),
+  .reconciliation-row.head > span:nth-child(3) {
+    display: none;
+  }
+
+  .reconciliation-row > span:nth-child(4),
+  .reconciliation-row.head > span:nth-child(4) {
+    display: block;
+  }
+}
+
+@media (max-width: 650px) {
+  .reconciliation-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .reconciliation-row > span:nth-child(6) {
+    text-align: right;
+  }
+}

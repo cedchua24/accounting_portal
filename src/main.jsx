@@ -32,6 +32,8 @@ import { DueCalendar, DueViewToggle } from './due-calendar.jsx';
 import ExpensesWorkspace from './expenses.jsx';
 import UserAccountsWorkspace from './user-accounts.jsx';
 import ChequesWorkspace, { ChequeDepositDialog } from './cheques.jsx';
+import VoidedPaymentsPage from './voided-payments.jsx';
+import ReconciliationWorkspace from './reconciliation.jsx';
 import { AppLink, pagePath, pagePaths, visitPath } from './navigation.jsx';
 import { authSession, createAuthTabBridge } from './auth-session.js';
 import { financialAccountInstitutionName, financialAccountOptionLabel } from './financial-account-labels.js';
@@ -68,6 +70,7 @@ const standalonePageTitles = {
   'delivery-payables-list': 'Delivery payables list',
   collections: 'Collections',
   payments: 'Payments',
+  'voided-payments': 'Voided payments',
   'upcoming-dues': 'Upcoming dues',
   'transfer-history': 'Transfer history',
   'refund-list': 'Customer refund list',
@@ -100,11 +103,12 @@ const navGroups = [
     { id: 'cash-balance', label: 'Balances', icon: WalletCards },
     { id: 'payables', label: 'Payables', icon: CalendarDays },
     { id: 'forecast', label: 'Forecasting', icon: TrendingUp },
-    { id: 'reconciliation', label: 'Reconciliation', icon: RefreshCw, count: 6 },
+    { id: 'reconciliation', label: 'Reconciliation', icon: RefreshCw },
   ] },
   { label: 'Cash flow', items: [
     { id: 'collections', label: 'Collections', icon: ArrowDownLeft },
     { id: 'payments', label: 'Payments', icon: BadgeDollarSign },
+    { id: 'voided-payments', label: 'Voided payments', icon: RotateCcw },
   ] },
   { label: 'Operations', items: [
     { id: 'transfers', label: 'Transfer money', icon: ArrowLeftRight },
@@ -1759,12 +1763,7 @@ function UpcomingDuesPage() {
 }
 
 function ReconciliationPage() {
-  const queues = [
-    ['Customer receipts', 'Match posted customer payments with source orders.', ArrowDownLeft],
-    ['Account balances', 'Compare portal balances with bank, cash, and wallet statements.', RefreshCw],
-    ['Credit-card statements', 'Review statement totals, payments, and audited adjustments.', CreditCard],
-  ];
-  return <main className="content inner-page module-page"><div className="title-row"><div><p className="eyebrow">MONEY</p><h1>Reconciliation</h1><p>Review and resolve differences before closing the accounting period.</p></div></div><section className="summary-strip module-summary"><div><span>Needs review</span><strong className="amber">6</strong></div><div><span>Confirmed today</span><strong>18</strong></div><div><span>Open differences</span><strong>2</strong></div></section><section className="module-card-grid">{queues.map(([name, text, Icon]) => <article className="panel module-card" key={name}><span><Icon size={20}/></span><h2>{name}</h2><p>{text}</p><button className="secondary-button">Open workspace<ChevronRight size={15}/></button></article>)}</section></main>;
+  return <ReconciliationWorkspace/>;
 }
 
 function ReportsPage() {
@@ -5448,6 +5447,7 @@ function App() {
         : <AccountsPage onSelectAccount={id => navigate('accounts', id)} onAddAccount={() => navigate('accounts', null, { view: 'new' })}/>;
     }
     if (active === 'payments') return <PaymentsPage direction="out"/>;
+    if (active === 'voided-payments') return <VoidedPaymentsPage/>;
     if (active === 'refunds') return <CustomerRefundsPage onViewList={() => navigate('refund-list')}/>;
     if (active === 'refund-list') return <CustomerRefundListPage onNewRefund={() => navigate('refunds')}/>;
     if (active === 'upcoming-dues') return <UpcomingDuesPage/>;

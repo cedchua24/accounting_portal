@@ -1361,7 +1361,10 @@ function CustomerRefundsPage({ onViewList }) {
       .then(orderResponse => {
         if (!current) return;
         const records = Array.isArray(orderResponse) ? orderResponse : orderResponse?.data || [];
-        setRefundableOrders(records.filter(order => !order.branch_id || String(order.branch_id) === String(form.branch_id)));
+        // The API already scopes candidates to the selected shop integration.
+        // An imported invoice may use a different internal Accounting branch ID,
+        // so filtering the response by that ID incorrectly hides valid orders.
+        setRefundableOrders(records);
       })
       .catch(loadError => current && setOrdersError(loadError.message || 'Eligible customer orders could not be loaded for this branch.'))
       .finally(() => current && setOrdersLoading(false));

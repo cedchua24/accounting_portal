@@ -1,0 +1,602 @@
+.payables-page {
+  display: grid;
+  gap: 18px;
+}
+
+.payables-title-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.payables-title-actions label {
+  display: grid;
+  gap: 6px;
+  color: #408f7a;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.payables-title-actions input {
+  min-width: 180px;
+  height: 40px;
+  padding: 0 12px;
+  color: #1a3a31;
+  background: #fff;
+  border: 1px solid #d4e3df;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 12px;
+}
+
+.payables-title-actions .secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.payables-overview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: hidden;
+  border-radius: 16px;
+  box-shadow: 0 14px 34px rgba(19,65,53, 0.12);
+}
+
+.payables-overview article {
+  display: grid;
+  min-height: 145px;
+  align-content: center;
+  gap: 8px;
+  padding: 26px 28px;
+  color: #fff;
+}
+
+.payables-overview .overall {
+  background: linear-gradient(125deg, #164136 0%, #1f5f4e 100%);
+}
+
+.payables-overview .monthly {
+  background: linear-gradient(125deg, #8d3f3b 0%, #b4564d 100%);
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.payables-overview span {
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.payables-overview strong {
+  font-size: clamp(28px, 3vw, 39px);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+
+.payables-overview small {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 11px;
+}
+
+.payable-type-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.payable-type-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 17px;
+  text-align: left;
+  color: #1a3a31;
+  background: #fff;
+  border: 1px solid #dae6e3;
+  border-radius: 13px;
+  cursor: pointer;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.payable-type-card:hover {
+  border-color: #c68a84;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(82, 42, 38, 0.08);
+}
+
+.payable-type-card.active {
+  background: #fff7f5;
+  border-color: #b4564d;
+  box-shadow: inset 0 0 0 1px #b4564d;
+}
+
+.payable-type-card > span,
+.payables-kind i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  color: #a14943;
+  background: #f8eae7;
+  border-radius: 9px;
+}
+
+.payable-type-card > span {
+  width: 38px;
+  height: 38px;
+}
+
+.payable-type-card > div {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.payable-type-card small,
+.payable-type-card em {
+  color: #7b8982;
+  font-size: 10px;
+  font-style: normal;
+}
+
+.payable-type-card small {
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.payable-type-card strong {
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+.payables-panel {
+  overflow: hidden;
+  padding: 0;
+}
+
+.payables-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  padding: 18px 20px;
+  border-bottom: 1px solid #dee9e6;
+}
+
+.payables-toolbar h2 {
+  margin: 0 0 3px;
+  font-size: 16px;
+}
+
+.payables-toolbar p {
+  margin: 0;
+  color: #819087;
+  font-size: 11px;
+}
+
+.payables-filters {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.payables-filters .segmented {
+  flex-wrap: nowrap;
+}
+
+.payables-search {
+  min-width: 245px;
+}
+
+.payables-table {
+  min-width: 900px;
+}
+
+.payables-row {
+  display: grid;
+  grid-template-columns: minmax(240px, 1.35fr) minmax(145px, 0.75fr) minmax(135px, 0.72fr) minmax(105px, 0.58fr) minmax(145px, 0.75fr) 22px;
+  align-items: center;
+  gap: 16px;
+  min-height: 72px;
+  padding: 10px 18px;
+  color: #1b3b32;
+  border-bottom: 1px solid #e5eeec;
+  text-decoration: none;
+  transition: background 140ms ease;
+}
+
+.payables-row:last-child {
+  border-bottom: 0;
+}
+
+.payables-row:not(.head):hover {
+  background: #f9fbfa;
+}
+
+.payables-row.overdue {
+  background: #fff9f8;
+}
+
+.payables-row.head {
+  min-height: 34px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  color: #77877f;
+  background: #f7f9f8;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.payables-row > span {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.payables-row > span > strong,
+.payables-row > span > em {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.payables-row > span > strong {
+  font-size: 11px;
+}
+
+.payables-row > span > small,
+.payables-row > span > em {
+  color: #829087;
+  font-size: 9px;
+  font-style: normal;
+}
+
+.payables-kind {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+}
+
+.payables-kind i {
+  width: 28px;
+  height: 28px;
+}
+
+.payable-status {
+  justify-self: start;
+  padding: 5px 8px;
+  color: #256b58;
+  background: #eaf3f1;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.payable-status.overdue {
+  color: #a53d3d;
+  background: #fce7e7;
+}
+
+.payables-amount {
+  text-align: right;
+}
+
+.payables-amount strong {
+  color: #a14943;
+  font-size: 13px !important;
+}
+
+.payables-row > span:last-child {
+  justify-items: end;
+  color: #71837a;
+}
+
+.payables-calendar-toolbar {
+  align-items: center;
+}
+
+.payables-calendar-heading,
+.payables-view-actions,
+.payables-month-navigation,
+.payables-view-switch,
+.payable-calendar-legend {
+  display: flex;
+  align-items: center;
+}
+
+.payables-calendar-heading {
+  gap: 14px;
+}
+
+.payables-month-navigation {
+  overflow: hidden;
+  border: 1px solid #d6e3e0;
+  border-radius: 9px;
+}
+
+.payables-month-navigation button {
+  height: 38px;
+  min-width: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #27584b;
+  background: #fff;
+  border: 0;
+  border-right: 1px solid #dfe9e6;
+  cursor: pointer;
+}
+
+.payables-month-navigation button:last-child {
+  border-right: 0;
+}
+
+.payables-month-navigation button:hover {
+  background: #f2f7f6;
+}
+
+.payables-month-navigation .today-button {
+  min-width: 60px;
+  padding: 0 12px;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.payables-view-actions {
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.payables-view-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.payables-filter-bar {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 8px 20px;
+  background: #fcfbfb;
+  border-bottom: 1px solid #dfe9e6;
+}
+
+.payable-calendar-legend {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: #718078;
+  font-size: 10px;
+}
+
+.payable-calendar-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.payable-calendar-legend i,
+.payable-calendar-event i {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  background: #456fb2;
+  border-radius: 999px;
+}
+
+.payable-calendar-legend .loan i,
+.payable-calendar-event.loan i { background: #9a6ac2; }
+.payable-calendar-legend .cheque i,
+.payable-calendar-event.cheque i { background: #d28a36; }
+.payable-calendar-legend .delivery-fee i,
+.payable-calendar-event.delivery-fee i { background: #2b886f; }
+
+.payable-calendar {
+  overflow: auto;
+  background: #fff;
+}
+
+.payable-calendar-weekdays,
+.payable-calendar-grid {
+  min-width: 980px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(140px, 1fr));
+}
+
+.payable-calendar-weekdays {
+  color: #718078;
+  background: #f7f9f8;
+  border-bottom: 1px solid #dde8e5;
+}
+
+.payable-calendar-weekdays span {
+  padding: 10px 12px;
+  border-right: 1px solid #e1ebe8;
+  font-size: 10px;
+  font-weight: 800;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.payable-calendar-day {
+  min-height: 138px;
+  padding: 8px;
+  background: #fff;
+  border-right: 1px solid #e1ebe8;
+  border-bottom: 1px solid #e1ebe8;
+}
+
+.payable-calendar-day.outside {
+  background: #f8faf9;
+}
+
+.payable-calendar-day.outside .payable-calendar-date > span {
+  color: #a7b0aa;
+}
+
+.payable-calendar-day.today {
+  box-shadow: inset 0 0 0 2px #317a67;
+}
+
+.payable-calendar-date {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.payable-calendar-date > span {
+  width: 25px;
+  height: 25px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #255347;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.payable-calendar-day.today .payable-calendar-date > span {
+  color: #fff;
+  background: #256b58;
+}
+
+.payable-calendar-date small {
+  overflow: hidden;
+  color: #7d8b84;
+  font-size: 9px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.payable-calendar-events {
+  display: grid;
+  gap: 4px;
+}
+
+.payable-calendar-event {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 6px;
+  padding: 6px 7px;
+  color: #224d42;
+  background: #eef5ff;
+  border-left: 3px solid #456fb2;
+  border-radius: 6px;
+  text-decoration: none;
+}
+
+.payable-calendar-event.loan { color: #62417c; background: #f5effa; border-left-color: #9a6ac2; }
+.payable-calendar-event.cheque { color: #7a5221; background: #fff4e7; border-left-color: #d28a36; }
+.payable-calendar-event.delivery-fee { color: #216553; background: #ebf5f2; border-left-color: #2b886f; }
+.payable-calendar-event.overdue { box-shadow: inset 0 0 0 1px rgba(174, 58, 58, 0.28); }
+
+.payable-calendar-event span,
+.payable-calendar-event strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.payable-calendar-event span {
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.payable-calendar-event strong {
+  grid-column: 2;
+  margin-top: 2px;
+  font-size: 9px;
+  font-weight: 700;
+  opacity: 0.78;
+}
+
+.payable-calendar-more {
+  width: max-content;
+  padding: 3px 6px;
+  color: #39806d;
+  background: transparent;
+  border: 0;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+@media (max-width: 1100px) {
+  .payables-toolbar,
+  .payables-filters {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .payables-panel {
+    overflow-x: auto;
+  }
+
+  .payables-search {
+    min-width: 0;
+  }
+
+  .payables-calendar-heading,
+  .payables-view-actions,
+  .payables-filter-bar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .payable-calendar-legend {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 760px) {
+  .payables-title-actions {
+    align-items: stretch;
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .payables-title-actions input {
+    width: 100%;
+  }
+
+  .payables-overview,
+  .payable-type-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .payables-overview .monthly {
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+    border-left: 0;
+  }
+
+  .payables-filters .segmented {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .payables-filter-bar .segmented,
+  .payables-view-switch {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

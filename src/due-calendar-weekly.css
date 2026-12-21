@@ -1,0 +1,38 @@
+.due-calendar-toolbar > div:last-child {
+  align-items: center;
+  gap: 10px;
+}
+
+.due-calendar-toolbar > div:last-child > div:last-child {
+  display: flex;
+}
+
+.due-calendar-toolbar .due-view-toggle button {
+  height: auto;
+  min-width: auto;
+  padding: 7px 11px;
+  border: 0;
+  border-radius: 7px;
+  display: inline-flex;
+}
+
+.due-calendar-toolbar .due-view-toggle button.active {
+  background: #fff;
+}
+
+.due-calendar-grid.weekly .due-calendar-day {
+  min-height: 180px;
+}
+
+@media (max-width: 700px) {
+  .due-calendar-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .due-calendar-toolbar > div:last-child {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

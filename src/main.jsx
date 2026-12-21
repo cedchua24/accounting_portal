@@ -1357,7 +1357,7 @@ function CustomerRefundsPage({ onViewList }) {
     setOrdersError('');
     setRefundableOrders([]);
 
-    accountingApi.customerOrderRefundCandidates()
+    accountingApi.customerOrderRefundCandidates({ branch_id: Number(form.branch_id) })
       .then(orderResponse => {
         if (!current) return;
         const records = Array.isArray(orderResponse) ? orderResponse : orderResponse?.data || [];

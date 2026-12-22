@@ -1153,13 +1153,12 @@ function TransfersPage({ onViewHistory }) {
     return () => { current = false; };
   }, [form.destination_type, externalOptionsLoaded]);
 
-  const transferEnabled = account => !account.applications?.length || account.applications.some(application => application.application === 'account_transfer' || application.type?.code === 'account_transfer');
   const compatibleKinds = form.transfer_method === 'cash' ? ['cash'] : form.transfer_method === 'e_wallet' ? ['e_wallet'] : form.transfer_method === 'cheque' ? ['checking_account'] : ['bank_account', 'checking_account'];
-  const sourceAccounts = accounts.filter(account => !account.isCredit && compatibleKinds.includes(account.kind) && account.usable_for_payments !== false && transferEnabled(account));
+  const sourceAccounts = accounts.filter(account => !account.isCredit && compatibleKinds.includes(account.kind) && account.usable_for_payments !== false);
   const availableSourceAccounts = sourceAccounts.filter(account => Number(account.availableBalance ?? 0) > 0);
   const unavailableSourceAccounts = sourceAccounts.filter(account => Number(account.availableBalance ?? 0) <= 0);
   const selectedSource = accounts.find(account => String(account.id) === String(form.source_financial_account_id));
-  const destinationAccounts = accounts.filter(account => !account.isCredit && String(account.id) !== String(form.source_financial_account_id) && account.currency === form.currency && account.usable_for_receipts !== false && transferEnabled(account));
+  const destinationAccounts = accounts.filter(account => !account.isCredit && String(account.id) !== String(form.source_financial_account_id) && account.currency === form.currency && account.usable_for_receipts !== false);
   const sortAccountsByInstitution = (left, right) => {
     const institutionComparison = (financialAccountInstitutionName(left) || 'Other').localeCompare(
       financialAccountInstitutionName(right) || 'Other',

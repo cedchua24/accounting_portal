@@ -96,3 +96,13 @@
 .transfer-history-actions button{display:inline-flex;align-items:center;gap:5px}
 .transfer-void-modal .payment-confirm-summary{margin-bottom:18px}
 .transfer-void-success .wide{margin-top:20px}
+
+/* Financial-account required field and saved account-number state */
+.account-field-help strong{color:#47776a}
+.required-marker{color:#c23f4c;font-size:12px;line-height:1}
+.account-number-control{position:relative;display:flex;align-items:center;gap:8px}
+.account-number-control input{min-width:0;flex:1;padding-right:78px}
+.account-number-control.saved input{background:#f4f8f7;color:#285448;font-weight:700;letter-spacing:.35px}
+.account-number-edit-button{position:absolute;right:7px;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:29px;padding:0 10px;border:1px solid #b8d1cb;border-radius:7px;background:#fff;color:#27705e;font-size:9px;font-weight:800;cursor:pointer}
+.account-number-edit-button:hover{border-color:#5f9d8d;background:#edf6f3}
+.account-number-edit-button.cancel{color:#727f79}

@@ -2391,6 +2391,7 @@ function FinancialAccountEditPage({ accountId, onBack, onSaved, initialKind = ''
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
+  const [editingAccountNumber, setEditingAccountNumber] = useState(false);
 
   useEffect(() => {
     let current = true;
@@ -2408,6 +2409,7 @@ function FinancialAccountEditPage({ accountId, onBack, onSaved, initialKind = ''
       const typeRecords = Array.isArray(applicationTypeResponse) ? applicationTypeResponse : applicationTypeResponse?.data || [];
       setAccount(initializedRecord);
       setForm(financialAccountForm(initializedRecord, typeRecords));
+      setEditingAccountNumber(false);
       setInstitutions(institutionResponse);
       setBranches(branchResponse);
       setUserAccounts([...userAccountResponse].sort((left, right) => String(left.name || '').localeCompare(String(right.name || ''), 'en', { sensitivity: 'base' })));
@@ -2460,7 +2462,10 @@ function FinancialAccountEditPage({ accountId, onBack, onSaved, initialKind = ''
     if (!form.kind) validationErrors.kind = ['Select an account type.'];
     if (form.currency.trim().length !== 3) validationErrors.currency = ['Enter a three-letter currency code.'];
     if (!cash && !form.financial_institution_id) validationErrors.financial_institution_id = ['Select a financial institution.'];
-    if (isCreate && !cash && !form.account_number.trim()) validationErrors.account_number = ['Enter the account number.'];
+    const hasStoredAccountNumber = Boolean(account?.masked_account_number || account?.account_number_masked);
+    if (!cash && !form.account_number.trim() && (isCreate || !hasStoredAccountNumber)) {
+      validationErrors.account_number = ['Enter the account number.'];
+    }
     if (creditCard && form.credit_limit === '') validationErrors.credit_limit = ['Enter the credit limit.'];
     if (creditCard && !form.statement_day) validationErrors.statement_day = ['Enter the statement day.'];
     if (creditCard && !form.due_day) validationErrors.due_day = ['Enter the due day.'];
@@ -2530,8 +2535,10 @@ function FinancialAccountEditPage({ accountId, onBack, onSaved, initialKind = ''
   if (!form) return <main className="content inner-page"><AppLink href={backHref || (accountId ? pagePath('accounts', accountId) : pagePath('accounts'))} className="back-button"><ArrowLeft size={16}/>Account details</AppLink><section className="panel account-state error-state"><CircleHelp size={24}/><h2>Account settings could not be loaded</h2><p>{error}</p></section></main>;
 
   const maskedNumber = account.masked_account_number || account.account_number_masked || 'No number saved';
+  const hasStoredAccountNumber = maskedNumber !== 'No number saved';
   const isCreditCard = form.kind === 'credit_card';
   const isCash = form.kind === 'cash';
+  const accountNumberRequired = !isCash && (isCreate || !hasStoredAccountNumber);
   const selectedInstitution = institutions.find(item => String(item.id) === String(form.financial_institution_id));
   const selectedAccountHolder = userAccounts.find(item => String(item.id) === String(form.account_holder));
   const previewName = form.name.trim() || selectedAccountHolder?.name || defaultFinancialAccountName(form.kind);
@@ -2551,7 +2558,7 @@ function FinancialAccountEditPage({ accountId, onBack, onSaved, initialKind = ''
             <label>Currency<input name="currency" value={form.currency} maxLength="3" placeholder="PHP" disabled required/>{issue('currency')}</label>
             <label>Financial institution<select name="financial_institution_id" value={form.financial_institution_id} onChange={update} disabled={isCash} required={!isCash}><option value="">{isCash ? 'Not required for cash' : 'Select institution'}</option>{institutions.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>{issue('financial_institution_id')}</label>
             <label>Account holder<select name="account_holder" value={form.account_holder} onChange={update}><option value="">No account holder</option>{userAccounts.map(item => <option key={item.id} value={item.id}>{item.name || item.display_name || `User account ${item.id}`}</option>)}</select><small className="account-field-help">Only active user accounts can be assigned.</small>{issue('account_holder')}</label>
-            <label className="span-2">Account number<input name="account_number" value={form.account_number} onChange={update} maxLength="100" placeholder={isCreate ? (isCash ? 'Optional for cash accounts' : 'Enter account number') : `Current: ${maskedNumber}`} required={isCreate && !isCash}/>{!isCreate && <small className="account-field-help">Leave blank to keep the encrypted account number. Enter a new value only when replacing it.</small>}{issue('account_number')}</label>
+            <label className="span-2">Account number {accountNumberRequired && <b className="required-marker">*</b>}<div className={`account-number-control ${hasStoredAccountNumber && !editingAccountNumber ? 'saved' : ''}`}>{!isCreate && hasStoredAccountNumber && !editingAccountNumber ? <><input value={maskedNumber} readOnly aria-label="Saved masked account number"/><button type="button" className="account-number-edit-button" onClick={() => setEditingAccountNumber(true)}><Pencil size={12}/>Edit</button></> : <><input name="account_number" value={form.account_number} onChange={update} maxLength="100" placeholder={isCash ? 'Optional for cash accounts' : hasStoredAccountNumber ? 'Enter the new full account number' : 'Enter account number'} required={accountNumberRequired}/>{!isCreate && hasStoredAccountNumber && <button type="button" className="account-number-edit-button cancel" onClick={() => { setEditingAccountNumber(false); setForm(current => ({ ...current, account_number: '' })); setFieldErrors(errors => ({ ...errors, account_number: undefined })); }}>Cancel</button>}</>}</div>{!isCreate && hasStoredAccountNumber && !editingAccountNumber && <small className="account-field-help">This is the saved masked account number. Use Edit only when replacing it.</small>}{!isCreate && hasStoredAccountNumber && editingAccountNumber && <small className="account-field-help">Enter the new full number, or cancel to keep <strong>{maskedNumber}</strong>.</small>}{!isCreate && !hasStoredAccountNumber && !isCash && <small className="account-field-help">No account number is saved. Add one before saving changes.</small>}{!isCreate && isCash && !hasStoredAccountNumber && <small className="account-field-help">Optional for cash accounts.</small>}{issue('account_number')}</label>
             <label className="span-2">Description<textarea name="description" value={form.description} onChange={update} maxLength="255" rows="3" placeholder="What this account is used for"/>{issue('description')}</label>
           </div>
         </section>
@@ -2592,7 +2599,6 @@ function FinancialAccountEditPage({ accountId, onBack, onSaved, initialKind = ''
         <label className="account-active-toggle"><input type="checkbox" name="is_active" checked={form.is_active} onChange={update}/><span><strong>Account is active</strong><small>Inactive accounts remain in history but cannot be used for new transactions.</small></span></label>
         {issue('is_active')}
         <button type="submit" className="primary-button wide account-save-button" disabled={saving}>{saving ? <><RefreshCw className="spin" size={16}/>{isCreate && initialKind === 'credit_card' ? 'Creating credit card…' : isCreate ? 'Creating account…' : 'Saving changes…'}</> : <><Save size={16}/>{isCreate && initialKind === 'credit_card' ? 'Create credit card' : isCreate ? 'Create financial account' : 'Save account details'}</>}</button>
-        <AppLink href={backHref || (isCreate ? pagePath('accounts') : pagePath('accounts', accountId))} className="text-button wide" disabled={saving}>Cancel</AppLink>
         <p className="account-security-note"><ShieldCheck size={14}/>Account numbers are encrypted and only the last four digits are returned by the API.</p>
       </aside>
     </form>

@@ -106,3 +106,20 @@
 .account-number-edit-button{position:absolute;right:7px;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:29px;padding:0 10px;border:1px solid #b8d1cb;border-radius:7px;background:#fff;color:#27705e;font-size:9px;font-weight:800;cursor:pointer}
 .account-number-edit-button:hover{border-color:#5f9d8d;background:#edf6f3}
 .account-number-edit-button.cancel{color:#727f79}
+
+option.funding-account-available {
+  color: #163f35;
+  background-color: #fff;
+}
+
+option.funding-account-unavailable:disabled {
+  color: #626c68;
+  background-color: #e8ecea;
+  font-weight: 400;
+}
+
+option.funding-account-negative:disabled {
+  color: #a62b3a;
+  background-color: #fcebed;
+  font-weight: 700;
+}

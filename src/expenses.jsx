@@ -6,6 +6,7 @@ import {
 import { accountingApi } from './api.js';
 import { AppLink, pagePath } from './navigation.jsx';
 import { financialAccountOptionLabel } from './financial-account-labels.js';
+import FundingAccountOption from './funding-account-option.jsx';
 
 const setupViews = [
   ['chart-accounts', 'Chart of Accounts', Landmark],
@@ -464,47 +465,206 @@ function newExpenseNumber() {
   return `EXP-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}-${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`;
 }
 
-function ExpenseTransactionCreateDialog({ setup, onClose, onCreated }) {
+function ExpenseTransactionCreateDialog({ setup, user, onClose, onCreated }) {
   const today = isoExpenseDay(new Date());
-  const [form, setForm] = useState({ number: newExpenseNumber(), branch_id: '', payee_id: '', expense_type_id: '', expense_category_id: '', expense_item_id: '', expense_date: today, currency: 'PHP', amount: '', reference: '', description: '', approval_status: 'pending', is_received: false, received_date: '' });
-  const [branches, setBranches] = useState([]);
-  const [payees, setPayees] = useState([]);
+  const [expenseNumber] = useState(newExpenseNumber);
+  const [form, setForm] = useState({ chart_account_id: '', expense_type_id: '', expense_category_id: '', expense_item_id: '', expense_date: today, currency: 'PHP', amount: '', reference: '', description: '', received_date: '', payment_method_id: '', financial_account_id: '', payment_date: today });
+  const [paymentMethods, setPaymentMethods] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
     let current = true;
-    Promise.all([accountingApi.branchList('?active=1'), accountingApi.counterpartyList('?active=1')])
-      .then(([branchResponse, payeeResponse]) => {
+    loadAll(
+      query => accountingApi.paymentMethods(query ? query + '&active=1' : '?active=1'),
+      ['payment_methods'],
+    )
+      .then(methodRecords => {
         if (!current) return;
-        const branchRecords = recordsFrom(branchResponse, ['branches']);
-        const payeeRecords = recordsFrom(payeeResponse, ['counterparties']);
-        setBranches(branchRecords);
-        setPayees(payeeRecords);
-        setForm(value => ({ ...value, branch_id: value.branch_id || (branchRecords[0] ? String(branchRecords[0].id) : '') }));
+        setPaymentMethods(methodRecords.filter(method =>
+          ['cash', 'bank_transfer', 'e_wallet', 'credit_card'].includes(method.type)
+        ));
       })
-      .catch(requestError => current && setError(expenseRequestError(requestError, 'Expense options could not be loaded.')))
+      .catch(requestError => current && setError(expenseRequestError(requestError, 'Payment methods could not be loaded.')))
       .finally(() => current && setLoading(false));
     return () => { current = false; };
   }, []);
-  const categories = setup.categories.filter(category => !form.expense_type_id || String(field(category, 'expense_type_id')) === String(form.expense_type_id));
-  const items = setup.items.filter(item => (!form.expense_category_id || String(field(item, 'expense_category_id')) === String(form.expense_category_id)) && field(item, 'is_active', 'active') !== false && !hiddenRecord(item));
-  const selectedItem = setup.items.find(item => String(itemId(item)) === String(form.expense_item_id));
-  const selectedAccount = setup.accounts.find(account => String(accountId(account)) === String(field(selectedItem, 'chart_account_id')));
+  const activeItems = setup.items.filter(item => field(item, 'is_active', 'active') !== false && !hiddenRecord(item));
+  const chartAccountIds = new Set(activeItems.map(item => String(field(item, 'chart_account_id'))));
+  const chartAccounts = setup.accounts.filter(account => chartAccountIds.has(String(accountId(account))));
+  const accountItems = form.chart_account_id
+    ? activeItems.filter(item => String(field(item, 'chart_account_id')) === form.chart_account_id)
+    : activeItems;
+  const categoryIds = new Set(accountItems.map(item => String(field(item, 'expense_category_id'))));
+  const accountCategories = setup.categories.filter(category => categoryIds.has(String(categoryId(category))));
+  const typeIds = new Set(accountCategories.map(category => String(field(category, 'expense_type_id'))));
+  const types = setup.types.filter(type => typeIds.has(String(typeId(type))));
+  const categories = accountCategories.filter(category => String(field(category, 'expense_type_id')) === form.expense_type_id);
+  const items = accountItems.filter(item => String(field(item, 'expense_category_id')) === form.expense_category_id);
+  const selectedItem = items.find(item => String(itemId(item)) === form.expense_item_id);
+  const chartValue = form.chart_account_id || String(field(selectedItem, 'chart_account_id'));
+  const profileName = [user?.profile?.first_name, user?.profile?.last_name]
+    .map(part => String(part ?? '').trim())
+    .filter(Boolean)
+    .join(' ');
+  const signedInName = profileName || displayText(field(user, 'display_name', 'full_name', 'name', 'username'), 'Signed-in user');
+  const selectedMethod = paymentMethods.find(method => String(method.id) === form.payment_method_id);
+  const fundingKinds = selectedMethod?.type === 'credit_card'
+    ? ['credit_card']
+    : selectedMethod?.compatible_funding_account_kinds || [];
+  const fundingAccounts = setup.financialAccounts.filter(account => {
+    const applications = account.applications || [];
+    const assigned = applications.some(entry => (entry.type?.code || entry.application) === 'expense_payment');
+    const enabled = account.kind === 'credit_card'
+      ? assigned
+      : account.usable_for_payments && (applications.length === 0 || assigned);
+    return account.is_active && enabled && fundingKinds.includes(account.kind)
+      && account.currency === form.currency.toUpperCase();
+  });
   const update = event => {
-    const { name, value, type, checked } = event.target;
-    setForm(current => ({ ...current, [name]: type === 'checkbox' ? checked : value, ...(name === 'expense_type_id' ? { expense_category_id: '', expense_item_id: '' } : {}), ...(name === 'expense_category_id' ? { expense_item_id: '' } : {}), ...(name === 'is_received' && !checked ? { received_date: '' } : {}) }));
+    const { name, value } = event.target;
+    setForm(current => ({
+      ...current,
+      [name]: value,
+      ...(['payment_method_id', 'currency'].includes(name) ? { financial_account_id: '' } : {}),
+      ...(name === 'chart_account_id' ? { expense_type_id: '', expense_category_id: '', expense_item_id: '' } : {}),
+      ...(name === 'expense_type_id' ? { expense_category_id: '', expense_item_id: '' } : {}),
+      ...(name === 'expense_category_id' ? { expense_item_id: '' } : {}),
+    }));
     setError('');
   };
   const submit = async event => {
-    event.preventDefault(); setSaving(true); setError('');
+    event.preventDefault();
+    setSaving(true);
+    setError('');
     try {
-      const created = await accountingApi.createExpense({ number: form.number.trim(), branch_id: Number(form.branch_id), payee_id: form.payee_id ? Number(form.payee_id) : null, expense_item_id: Number(form.expense_item_id), expense_date: form.expense_date, currency: form.currency.toUpperCase(), amount: Number(form.amount), reference: form.reference.trim() || null, description: form.description.trim(), approval_status: form.approval_status, is_received: form.is_received, received_date: form.is_received && form.received_date ? form.received_date : null });
+      const created = await accountingApi.createExpense({
+        number: expenseNumber,
+        expense_item_id: Number(form.expense_item_id),
+        expense_date: form.expense_date,
+        currency: form.currency.toUpperCase(),
+        amount: Number(form.amount),
+        reference: form.reference.trim() || null,
+        description: form.description.trim(),
+        approval_status: 'approved',
+        is_received: true,
+        received_date: form.received_date,
+        payment: {
+          payment_method_id: Number(form.payment_method_id),
+          financial_account_id: Number(form.financial_account_id),
+          payment_date: form.payment_date,
+        },
+      });
       onCreated(created?.data || created);
     } catch (requestError) { setError(expenseRequestError(requestError, 'The expense transaction could not be created.')); }
     finally { setSaving(false); }
   };
-  return <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && !saving && onClose()}><form className="modal expense-create-modal expense-transaction-create" onSubmit={submit}><div className="modal-head"><div><p className="eyebrow">EXPENSE TRANSACTION</p><h2>Create expense</h2><p>Selecting an expense automatically assigns its configured chart account.</p></div><button type="button" className="icon-button" onClick={onClose} disabled={saving}><X size={18}/></button></div>{error && <div className="expense-inline-error"><CircleHelp size={15}/>{error}</div>}{loading ? <div className="expense-state"><RefreshCw className="spin" size={20}/><strong>Loading expense options…</strong></div> : <div className="expense-create-grid"><label>Expense number <b>*</b><input name="number" value={form.number} onChange={update} maxLength="50" required/></label><label>Expense date <b>*</b><input name="expense_date" type="date" value={form.expense_date} onChange={update} required/></label><label>Expense type <b>*</b><select name="expense_type_id" value={form.expense_type_id} onChange={update} required><option value="">Select type</option>{setup.types.map(type => <option key={typeId(type)} value={typeId(type)}>{typeCode(type, true)} · {typeName(type, true)}</option>)}</select></label><label>Expense category <b>*</b><select name="expense_category_id" value={form.expense_category_id} onChange={update} disabled={!form.expense_type_id} required><option value="">Select category</option>{categories.map(category => <option key={categoryId(category)} value={categoryId(category)}>{categoryCode(category, true)} · {categoryName(category, true)}</option>)}</select></label><label>Expense <b>*</b><select name="expense_item_id" value={form.expense_item_id} onChange={update} disabled={!form.expense_category_id} required><option value="">Select expense</option>{items.map(item => <option key={itemId(item)} value={itemId(item)}>{itemCode(item)} · {itemName(item)}</option>)}</select></label><label>Chart account<input value={selectedAccount ? `${accountCode(selectedAccount, true)} · ${accountName(selectedAccount, true)}` : 'Assigned by expense selection'} readOnly/></label><label>Branch <b>*</b><select name="branch_id" value={form.branch_id} onChange={update} required><option value="">Select branch</option>{branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label><label>Payee<select name="payee_id" value={form.payee_id} onChange={update}><option value="">No payee</option>{payees.map(payee => <option key={payee.id} value={payee.id}>{payee.name}</option>)}</select></label><label>Amount <b>*</b><input name="amount" type="number" min="0.01" step="0.01" value={form.amount} onChange={update} placeholder="0.00" required/></label><label>Currency <b>*</b><input name="currency" value={form.currency} onChange={update} maxLength="3" required/></label><label>Approval status<select name="approval_status" value={form.approval_status} onChange={update}><option value="pending">Pending approval</option><option value="draft">Draft</option><option value="approved">Approved</option></select></label><label>Reference<input name="reference" value={form.reference} onChange={update} maxLength="100" placeholder="Receipt or invoice reference"/></label><label className="span-2">Description <b>*</b><textarea name="description" value={form.description} onChange={update} rows="3" placeholder="Business purpose and supporting details" required/></label><label className="expense-check"><input name="is_received" type="checkbox" checked={form.is_received} onChange={update}/> Supporting document received</label>{form.is_received && <label>Received date<input name="received_date" type="date" value={form.received_date} onChange={update} required/></label>}</div>}<div className="modal-actions"><button type="button" className="text-button" onClick={onClose} disabled={saving}>Cancel</button><button className="primary-button" disabled={saving || loading}>{saving ? <><RefreshCw className="spin" size={14}/>Creating…</> : <><Plus size={14}/>Create expense</>}</button></div></form></div>;
+
+  return <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && !saving && onClose()}>
+    <form className="modal expense-create-modal expense-transaction-create" onSubmit={submit}>
+      <div className="modal-head">
+        <div>
+          <h2>Add expense transaction</h2>
+        </div>
+        <button type="button" className="icon-button" onClick={onClose} disabled={saving} aria-label="Close add expense transaction">
+          <X size={18}/>
+        </button>
+      </div>
+      {error && <div className="expense-inline-error" role="alert"><CircleHelp size={15}/>{error}</div>}
+      <div className="expense-create-grid expense-transaction-panels">
+        <section className="expense-transaction-panel" aria-labelledby="expense-transaction-details">
+          <h3 id="expense-transaction-details">Expense details</h3>
+          <label>Chart account
+            <select name="chart_account_id" value={chartValue} onChange={update}>
+              <option value="">Assign from selected expense</option>
+              {chartAccounts.map(account => (
+                <option key={accountId(account)} value={accountId(account)}>
+                  {accountCode(account, true)} · {accountName(account, true)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label><span>Expense type <b>*</b></span>
+            <select name="expense_type_id" value={form.expense_type_id} onChange={update} required>
+              <option value="">Select type</option>
+              {types.map(type => (
+                <option key={typeId(type)} value={typeId(type)}>{typeCode(type, true)} · {typeName(type, true)}</option>
+              ))}
+            </select>
+          </label>
+          <label><span>Expense category <b>*</b></span>
+            <select name="expense_category_id" value={form.expense_category_id} onChange={update} disabled={!form.expense_type_id} required>
+              <option value="">Select category</option>
+              {categories.map(category => (
+                <option key={categoryId(category)} value={categoryId(category)}>
+                  {categoryCode(category, true)} · {categoryName(category, true)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label><span>Expense <b>*</b></span>
+            <select name="expense_item_id" value={form.expense_item_id} onChange={update} disabled={!form.expense_category_id} required>
+              <option value="">Select expense</option>
+              {items.map(item => <option key={itemId(item)} value={itemId(item)}>{itemCode(item)} · {itemName(item)}</option>)}
+            </select>
+          </label>
+          <div className="expense-amount-fields">
+            <label><span>Amount <b>*</b></span>
+              <input name="amount" type="number" min="0.01" step="0.01" value={form.amount} onChange={update} placeholder="0.00" required/>
+            </label>
+            <label><span>Currency <b>*</b></span>
+              <input name="currency" value={form.currency} onChange={update} maxLength={3} required/>
+            </label>
+          </div>
+          <label>Created by<input value={signedInName} readOnly/></label>
+          <label>Expense number
+            <input value={expenseNumber} readOnly/>
+          </label>
+        </section>
+        <section className="expense-transaction-panel" aria-labelledby="expense-transaction-payment">
+          <h3 id="expense-transaction-payment">Transaction &amp; payment</h3>
+          <label><span>Expense date <b>*</b></span>
+            <input name="expense_date" type="date" value={form.expense_date} onChange={update} required/>
+          </label>
+          <label><span>Details <b>*</b></span>
+            <textarea name="description" value={form.description} onChange={update} rows={3} placeholder="Business purpose" required/>
+          </label>
+          <label>Reference
+            <input name="reference" value={form.reference} onChange={update} maxLength={100} placeholder="Receipt or invoice reference"/>
+          </label>
+          <label><span>Payment method <b>*</b></span>
+            <select name="payment_method_id" value={form.payment_method_id} onChange={update}
+              disabled={loading} required>
+              <option value="">{loading ? 'Loading payment methods…' : 'Select payment method'}</option>
+              {paymentMethods.map(method => <option key={method.id} value={method.id}>{method.name}</option>)}
+            </select>
+          </label>
+          {selectedMethod && <>
+            <label><span>Financial account <b>*</b></span>
+              <select name="financial_account_id" value={form.financial_account_id} onChange={update} required>
+                <option value="">{fundingAccounts.length ? 'Select account' : 'No eligible accounts'}</option>
+                {fundingAccounts.map(account => (
+                  <FundingAccountOption key={account.id} account={account}/>
+                ))}
+              </select>
+            </label>
+            <label><span>Payment date <b>*</b></span>
+              <input name="payment_date" type="date" value={form.payment_date} onChange={update} required/>
+            </label>
+          </>}
+          <label><span>Received date <b>*</b></span>
+            <input name="received_date" type="date" value={form.received_date} onChange={update} required/>
+          </label>
+        </section>
+      </div>
+      <div className="modal-actions">
+        <button type="button" className="text-button" onClick={onClose} disabled={saving}>Cancel</button>
+        <button className="primary-button" disabled={saving || loading}>
+          {saving ? <><RefreshCw className="spin" size={14}/>Submitting…</> : 'Submit and record payment'}
+        </button>
+      </div>
+    </form>
+  </div>;
 }
 
 function LedgerPage({ approvalOnly, onNavigate, user }) {
@@ -594,6 +754,8 @@ function LedgerPage({ approvalOnly, onNavigate, user }) {
       chequeId: record.cheque_id || record.cheque?.id,
       chequeNumber: record.cheque?.cheque_number || '',
       chequeSettlementId: record.cheque_settlement_id || record.cheque_settlement?.id,
+      paymentMethods: record.payment_method_names?.join(', '),
+      paymentAccounts: record.payment_account_names?.join(', '),
       financialAccountId: record.financial_account_id || record.financial_account?.id || record.credit_card?.id || '',
       financialAccountName: displayText(record.financial_account || record.credit_card, '—'),
       financialInstitutionName: displayText(record.financial_account?.institution || record.credit_card?.institution, ''),
@@ -851,8 +1013,12 @@ function LedgerPage({ approvalOnly, onNavigate, user }) {
 </div>
 <div>
 <span>Financial account</span>
-<strong>{details.financialAccountName}{details.financialInstitutionName ? ` · ${details.financialInstitutionName}` : ''}</strong>
+<strong>{details.paymentAccounts || [details.financialAccountName, details.financialInstitutionName].filter(Boolean).join(' · ')}</strong>
 </div>
+{details.paymentMethods && <div>
+<span>Payment method</span>
+<strong>{details.paymentMethods}</strong>
+</div>}
 <div>
 <span>Received</span>
 <strong>{details.received}</strong>
@@ -923,7 +1089,7 @@ function LedgerPage({ approvalOnly, onNavigate, user }) {
 <RefreshCw className="spin" size={14}/>Saving…</> : decision.action === 'approve' ? 'Approve expense' : 'Reject expense'}</button>
 </div>
 </div>
-</div>}{createOpen && <ExpenseTransactionCreateDialog setup={setup} onClose={() => setCreateOpen(false)} onCreated={() => { setCreateOpen(false); setNotice('Expense transaction created successfully.'); setVersion(value => value + 1); }}/>}</main>;
+</div>}{createOpen && <ExpenseTransactionCreateDialog setup={setup} user={user} onClose={() => setCreateOpen(false)} onCreated={() => { setCreateOpen(false); setNotice('Expense transaction created successfully.'); setVersion(value => value + 1); }}/>}</main>;
 }
 
 export default function ExpensesWorkspace({ view = 'ledger', onNavigate, user }) {

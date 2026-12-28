@@ -3,7 +3,7 @@ import {
   CheckCircle2, CircleHelp, CreditCard, RefreshCw, Search, Truck, X,
 } from 'lucide-react';
 import { accountingApi } from './api.js';
-import { financialAccountOptionLabel } from './financial-account-labels.js';
+import FundingAccountOption from './funding-account-option.jsx';
 import './delivery-payment-destination.css';
 
 const peso = new Intl.NumberFormat('en-PH', {
@@ -137,7 +137,7 @@ function ProviderPaymentModal({ allocation, close, paid }) {
           <div className="delivery-payment-section-title"><span>FROM</span><strong>Our financial account</strong><small>Select how company money will be released.</small></div>
           <div className="delivery-payment-grid">
             <label>Payment method<select value={form.payment_method_id} onChange={event => chooseMethod(event.target.value)} disabled={loading} required><option value="">{loading ? 'Loading methods…' : 'Select Cash, E-wallet, or Bank transfer'}</option>{options.payment_methods.map(method => <option key={method.id} value={method.id}>{providerPayoutMethodLabel(method.type)}</option>)}</select></label>
-            <label>Pay from account<select value={form.financial_account_id} onChange={event => setForm(current => ({ ...current, financial_account_id: event.target.value }))} disabled={!form.payment_method_id || loading} required><option value="">{!form.payment_method_id ? 'Choose payment method first' : compatibleAccounts.length ? 'Select financial account' : 'No compatible accounts'}</option>{compatibleAccounts.map(account => <option key={account.id} value={account.id}>{financialAccountOptionLabel(account, { includeBalance: true, balance: 'current' })}</option>)}</select></label>
+            <label>Pay from account<select value={form.financial_account_id} onChange={event => setForm(current => ({ ...current, financial_account_id: event.target.value }))} disabled={!form.payment_method_id || loading} required><option value="">{!form.payment_method_id ? 'Choose payment method first' : compatibleAccounts.length ? 'Select financial account' : 'No compatible accounts'}</option>{compatibleAccounts.map(account => <FundingAccountOption key={account.id} account={account}/>)}</select></label>
           </div>
         </div>
         <div className="delivery-payment-section delivery-payment-to">

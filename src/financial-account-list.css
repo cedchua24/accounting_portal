@@ -7,11 +7,18 @@
 
 .financial-account-list-head,
 .financial-account-list-row {
+  --account-kind-color: #475569;
   display: grid;
   grid-template-columns: minmax(250px, 1.5fr) minmax(190px, 1.1fr) minmax(140px, .78fr) minmax(155px, .78fr) minmax(145px, .72fr) 22px;
   align-items: center;
   gap: 20px;
 }
+
+.financial-account-list-row[data-account-kind="cash"] { --account-kind-color: #17684b; }
+.financial-account-list-row[data-account-kind="bank_account"] { --account-kind-color: #205ca5; }
+.financial-account-list-row[data-account-kind="e_wallet"] { --account-kind-color: #6841a5; }
+.financial-account-list-row[data-account-kind="checking_account"] { --account-kind-color: #925400; }
+.financial-account-list-row[data-account-kind="credit_card"] { --account-kind-color: #8b2845; }
 
 .financial-account-list-head {
   min-height: 42px;
@@ -46,12 +53,10 @@
   position: absolute;
   inset: 0 auto 0 0;
   width: 3px;
-  background: #2f8b7a;
+  background: var(--account-kind-color);
   opacity: 0;
   transition: opacity 150ms ease;
 }
-
-.financial-account-list-row.credit::before { background: #4e82a1; }
 
 .financial-account-list-row:hover,
 .financial-account-list-row:focus-visible {
@@ -73,6 +78,11 @@
 
 .financial-account-identity > span:last-child { min-width: 0; }
 
+.financial-account-identity .account-logo {
+  color: #fff;
+  background: var(--account-kind-color);
+}
+
 .financial-account-identity small,
 .financial-account-identity strong,
 .financial-account-list-holder small,
@@ -87,7 +97,7 @@
 
 .financial-account-identity small {
   margin-bottom: 4px;
-  color: #768890;
+  color: var(--account-kind-color);
   font-size: 9px;
   font-weight: 700;
   letter-spacing: .3px;

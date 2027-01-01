@@ -38,6 +38,8 @@ export function pagePath(page, resourceId = null, options = {}) {
     path = `/user-accounts/${encodeURIComponent(resourceId)}${options.view === 'edit' ? '/edit' : ''}`;
   } else if (page === 'accounts' && options.view === 'new') {
     path = '/financial-accounts/new';
+  } else if (page === 'accounts' && options.view === 'disabled') {
+    path = '/financial-accounts/disabled';
   } else if (page === 'accounts' && resourceId != null) {
     const accountView = options.view === 'adjustments' ? '/adjustments' : options.view === 'edit' ? '/edit' : '';
     path = `/financial-accounts/${encodeURIComponent(resourceId)}${accountView}`;
@@ -73,7 +75,7 @@ export function pagePath(page, resourceId = null, options = {}) {
   else if (page === 'cheques' && options.view === 'checking-account-detail' && resourceId != null) path = `/cheques/checking-accounts/${encodeURIComponent(resourceId)}`;
 
   if (page === 'expenses') {
-    const expenseView = ['chart-accounts', 'types', 'categories', 'items', 'ledger', 'approvals'].includes(options.view)
+    const expenseView = ['chart-accounts', 'types', 'categories', 'items', 'new', 'ledger', 'approvals'].includes(options.view)
       ? options.view
       : 'ledger';
     path = `/expenses/${expenseView}`;

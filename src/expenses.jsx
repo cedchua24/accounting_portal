@@ -13,7 +13,8 @@ const setupViews = [
   ['types', 'Expense Type', BookOpen],
   ['categories', 'Expense Category', Tag],
   ['items', 'Expense', ReceiptText],
-  ['ledger', 'Expense Transaction', ReceiptText],
+  ['new', 'Add expense transaction', Plus],
+  ['ledger', 'Expense transaction list', ReceiptText],
 ];
 
 const collectionKeys = [
@@ -465,7 +466,7 @@ function newExpenseNumber() {
   return `EXP-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}-${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`;
 }
 
-function ExpenseTransactionCreateDialog({ setup, user, onClose, onCreated }) {
+function ExpenseTransactionForm({ setup, user, onCancel, onCreated }) {
   const today = isoExpenseDay(new Date());
   const [expenseNumber] = useState(newExpenseNumber);
   const [form, setForm] = useState({ chart_account_id: '', expense_type_id: '', expense_category_id: '', expense_item_id: '', expense_date: today, currency: 'PHP', amount: '', reference: '', description: '', received_date: '', payment_method_id: '', financial_account_id: '', payment_date: today });
@@ -560,16 +561,7 @@ function ExpenseTransactionCreateDialog({ setup, user, onClose, onCreated }) {
     finally { setSaving(false); }
   };
 
-  return <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && !saving && onClose()}>
-    <form className="modal expense-create-modal expense-transaction-create" onSubmit={submit}>
-      <div className="modal-head">
-        <div>
-          <h2>Add expense transaction</h2>
-        </div>
-        <button type="button" className="icon-button" onClick={onClose} disabled={saving} aria-label="Close add expense transaction">
-          <X size={18}/>
-        </button>
-      </div>
+  return <form className="panel expense-transaction-form" onSubmit={submit}>
       {error && <div className="expense-inline-error" role="alert"><CircleHelp size={15}/>{error}</div>}
       <div className="expense-create-grid expense-transaction-panels">
         <section className="expense-transaction-panel" aria-labelledby="expense-transaction-details">
@@ -658,16 +650,57 @@ function ExpenseTransactionCreateDialog({ setup, user, onClose, onCreated }) {
         </section>
       </div>
       <div className="modal-actions">
-        <button type="button" className="text-button" onClick={onClose} disabled={saving}>Cancel</button>
+        <button type="button" className="text-button" onClick={onCancel} disabled={saving}>Cancel</button>
         <button className="primary-button" disabled={saving || loading}>
           {saving ? <><RefreshCw className="spin" size={14}/>Submitting…</> : 'Submit and record payment'}
         </button>
       </div>
-    </form>
-  </div>;
+  </form>;
 }
 
-function LedgerPage({ approvalOnly, onNavigate, user }) {
+async function loadExpenseSetup({ requireFundingAccounts = false } = {}) {
+  const [setup, types, categories, items, accounts, financialAccounts] = await Promise.allSettled([
+    accountingApi.expenseSetup(),
+    loadAll(accountingApi.expenseTypes, ['expense_types', 'types']),
+    loadAll(accountingApi.expenseCategories, ['expense_categories', 'categories']),
+    loadAll(accountingApi.expenseItems, ['expense_items', 'items', 'expenses']),
+    loadAll(accountingApi.chartAccountList, ['chart_accounts', 'accounts']),
+    loadAll(query => accountingApi.financialAccounts(query), ['financial_accounts', 'accounts'], { perPage: 100 }),
+  ]);
+  if (requireFundingAccounts && financialAccounts.status === 'rejected') throw financialAccounts.reason;
+  const hierarchy = setup.status === 'fulfilled' ? setupHierarchy(setup.value) : { types: [], categories: [], items: [] };
+  return {
+    types: types.status === 'fulfilled' && types.value.length ? types.value : hierarchy.types,
+    categories: categories.status === 'fulfilled' && categories.value.length ? categories.value : hierarchy.categories,
+    items: items.status === 'fulfilled' && items.value.length ? items.value : hierarchy.items,
+    accounts: accounts.status === 'fulfilled' ? accounts.value : [],
+    financialAccounts: financialAccounts.status === 'fulfilled' ? financialAccounts.value : [],
+  };
+}
+
+function ExpenseTransactionCreatePage({ user, onNavigate, onCreated }) {
+  const [setup, setSetup] = useState(null);
+  const [error, setError] = useState('');
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    let current = true;
+    setError('');
+    loadExpenseSetup({ requireFundingAccounts: true })
+      .then(result => current && setSetup(result))
+      .catch(requestError => current && setError(expenseRequestError(requestError, 'Expense options could not be loaded.')));
+    return () => { current = false; };
+  }, [version]);
+
+  return <main className="content inner-page expense-page">
+    <ExpenseSectionNav active="new"/>
+    <div className="title-row"><h1>Add expense transaction</h1></div>
+    {setup
+      ? <ExpenseTransactionForm setup={setup} user={user} onCancel={() => onNavigate('ledger')} onCreated={onCreated}/>
+      : <section className="panel"><ExpenseState loading={!error} error={error} retry={() => setVersion(value => value + 1)}/></section>}
+  </main>;
+}
+
+function LedgerPage({ approvalOnly, onNavigate, user, initialNotice }) {
   const requestedExpenseId = new URLSearchParams(window.location.search).get('expense_id');
   const requestedSearch = new URLSearchParams(window.location.search).get('search') || '';
   const [records, setRecords] = useState([]);
@@ -676,14 +709,13 @@ function LedgerPage({ approvalOnly, onNavigate, user }) {
   const [appliedFilters, setAppliedFilters] = useState({ query: requestedSearch, from: '', to: '', type: '', category: '', item: '', account: '', financialAccount: '', source: approvalOnly ? 'manual' : 'all', approval: approvalOnly ? 'pending' : 'all', received: 'all' });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(initialNotice);
   const [version, setVersion] = useState(0);
   const [details, setDetails] = useState(null);
   const [decision, setDecision] = useState(null);
   const [reason, setReason] = useState('');
   const [decisionError, setDecisionError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [createOpen, setCreateOpen] = useState(false);
   const sessionCanApprove = useMemo(() => userCanApproveExpenses(user), [user]);
   useEffect(() => {
     setFilters(current => ({ ...current, source: approvalOnly ? 'manual' : 'all', approval: approvalOnly ? 'pending' : 'all' }));
@@ -692,30 +724,17 @@ function LedgerPage({ approvalOnly, onNavigate, user }) {
   useEffect(() => {
     let current = true;
     setLoading(true); setError('');
-    Promise.allSettled([
+    Promise.all([
       loadAll(
         approvalOnly ? accountingApi.expenses : accountingApi.expenseLedger,
         approvalOnly ? ['expenses', 'records'] : ['ledger', 'expenses', 'records'],
         { perPage: 100 },
       ),
-      accountingApi.expenseSetup(),
-      loadAll(accountingApi.expenseTypes, ['expense_types', 'types']),
-      loadAll(accountingApi.expenseCategories, ['expense_categories', 'categories']),
-      loadAll(accountingApi.expenseItems, ['expense_items', 'items', 'expenses']),
-      loadAll(accountingApi.chartAccountList, ['chart_accounts', 'accounts']),
-      loadAll(query => accountingApi.financialAccounts(query), ['financial_accounts', 'accounts'], { perPage: 100 }),
-    ]).then(([ledgerResult, setupResult, typeResult, categoryResult, itemResult, accountResult, financialAccountResult]) => {
+      loadExpenseSetup(),
+    ]).then(([ledgerRecords, expenseSetup]) => {
       if (!current) return;
-      if (ledgerResult.status === 'rejected') throw ledgerResult.reason;
-      const hierarchy = setupResult.status === 'fulfilled' ? setupHierarchy(setupResult.value) : { types: [], categories: [], items: [] };
-      setRecords(ledgerResult.value);
-      setSetup({
-        types: typeResult.status === 'fulfilled' && typeResult.value.length ? typeResult.value : hierarchy.types,
-        categories: categoryResult.status === 'fulfilled' && categoryResult.value.length ? categoryResult.value : hierarchy.categories,
-        items: itemResult.status === 'fulfilled' && itemResult.value.length ? itemResult.value : hierarchy.items,
-        accounts: accountResult.status === 'fulfilled' ? accountResult.value : [],
-        financialAccounts: financialAccountResult.status === 'fulfilled' ? financialAccountResult.value : [],
-      });
+      setRecords(ledgerRecords);
+      setSetup(expenseSetup);
     }).catch(requestError => current && setError(requestError.message || 'The expense ledger could not be loaded.'))
       .finally(() => current && setLoading(false));
     return () => { current = false; };
@@ -831,9 +850,7 @@ function LedgerPage({ approvalOnly, onNavigate, user }) {
 <p>{approvalOnly ? 'Review manual expense requests without changing system-generated entries.' : 'Manual expenses and automatic bank, credit-card, and borrowed-loan interest in one ledger.'}</p>
 </div>
 <div className="expense-title-actions">
-{!approvalOnly && <button type="button" className="primary-button" onClick={() => setCreateOpen(true)}><Plus size={15}/>Create expense</button>}
 <AppLink href={pagePath('expenses', null, { view: 'ledger' })} className={!approvalOnly ? 'expense-view-button active' : 'expense-view-button'}>Ledger</AppLink>
-<AppLink href={pagePath('expenses', null, { view: 'approvals' })} className={approvalOnly ? 'expense-view-button active' : 'expense-view-button'}>Pending approvals{pending > 0 && <em>{pending}</em>}</AppLink>
 <button type="button" className="icon-button" onClick={() => setVersion(value => value + 1)} aria-label="Refresh expenses">
 <RefreshCw className={loading ? 'spin' : ''} size={17}/>
 </button>
@@ -1089,11 +1106,20 @@ function LedgerPage({ approvalOnly, onNavigate, user }) {
 <RefreshCw className="spin" size={14}/>Saving…</> : decision.action === 'approve' ? 'Approve expense' : 'Reject expense'}</button>
 </div>
 </div>
-</div>}{createOpen && <ExpenseTransactionCreateDialog setup={setup} user={user} onClose={() => setCreateOpen(false)} onCreated={() => { setCreateOpen(false); setNotice('Expense transaction created successfully.'); setVersion(value => value + 1); }}/>}</main>;
+</div>}</main>;
 }
 
 export default function ExpensesWorkspace({ view = 'ledger', onNavigate, user }) {
+  const [lastCreated, setLastCreated] = useState(false);
   if (view === 'chart-accounts') return <ChartAccountsPage onNavigate={onNavigate}/>;
   if (view === 'types' || view === 'categories' || view === 'items') return <ExpenseMasterPage view={view} onNavigate={onNavigate}/>;
-  return <LedgerPage approvalOnly={view === 'approvals'} onNavigate={onNavigate} user={user}/>;
+  if (view === 'new') return <ExpenseTransactionCreatePage user={user} onNavigate={nextView => {
+    setLastCreated(false);
+    onNavigate(nextView);
+  }} onCreated={() => {
+    setLastCreated(true);
+    onNavigate('ledger');
+  }}/>;
+  return <LedgerPage approvalOnly={view === 'approvals'} onNavigate={onNavigate} user={user}
+    initialNotice={lastCreated && view === 'ledger' ? 'Expense transaction created successfully.' : ''}/>;
 }

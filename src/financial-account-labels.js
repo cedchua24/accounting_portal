@@ -54,6 +54,19 @@ export function financialAccountProductName(account = {}) {
   return name || humanize(account.kind || nested.kind) || 'Financial Account';
 }
 
+export function financialAccountListIdentity(account) {
+  const institution = financialAccountInstitutionName(account);
+  const type = account.type || humanize(account.kind);
+  const labelKey = value => value.toLowerCase().replace(/[\s_-]+/g, '');
+  const product = withoutInstitutionPrefix(account.name, institution);
+  const genericNames = new Set([labelKey(type), 'financialaccount']);
+  if (account.kind === 'cash') genericNames.add('cashaccount');
+  const nickname = genericNames.has(labelKey(useful(account.name))) || genericNames.has(labelKey(product)) ? '' : product;
+  const title = [institution, nickname].filter(Boolean).join(' · ') || type || 'Financial account';
+
+  return { title, typeLabel: labelKey(title) === labelKey(type) ? '' : type };
+}
+
 export function financialAccountOptionLabel(account = {}, options = {}) {
   const { includeBalance = false, balance = 'available' } = options;
   const institution = financialAccountInstitutionName(account);

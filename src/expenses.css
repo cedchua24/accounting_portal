@@ -39,6 +39,15 @@
 @media(max-width:650px){.expense-create-grid{grid-template-columns:1fr;padding:17px}.expense-create-grid .span-2{grid-column:auto}.expense-create-modal .expense-inline-error{margin-right:17px;margin-left:17px}}
 .expense-filter-actions{display:flex;grid-column:1/-1;justify-content:flex-end;padding-top:2px}
 
+.expense-transaction-form {
+  padding-bottom: 20px;
+}
+
+.expense-transaction-form > .expense-inline-error,
+.expense-transaction-form > .modal-actions {
+  margin-inline: 22px;
+}
+
 .expense-transaction-panels {
   align-items: start;
   grid-template-columns: repeat(2, minmax(0, 1fr));

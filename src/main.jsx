@@ -29,7 +29,7 @@ import './global-actions.css';
 import { accountingApi, authApi } from './api.js';
 import { AppLink, pagePath, pagePaths, visitPath } from './navigation.jsx';
 import { authSession, createAuthTabBridge } from './auth-session.js';
-import { financialAccountInstitutionName, financialAccountOptionLabel } from './financial-account-labels.js';
+import { financialAccountInstitutionName, financialAccountListIdentity, financialAccountOptionLabel } from './financial-account-labels.js';
 import FundingAccountOption, { availableFundingBalance } from './funding-account-option.jsx';
 
 const DeliveryPayablesPage = lazy(() => import('./delivery-payables.jsx'));
@@ -104,7 +104,7 @@ function pageFromPath(pathname) {
 const navGroups = [
   { label: 'Overview', items: [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }] },
   { label: 'Essentials', items: [
-    { id: 'accounts', label: 'Financial accounts', icon: Landmark, count: 8 },
+    { id: 'accounts', label: 'Financial accounts', icon: Landmark },
     { id: 'cash-balance', label: 'Balances', icon: WalletCards },
     { id: 'payables', label: 'Payables', icon: CalendarDays },
     { id: 'forecast', label: 'Forecasting', icon: TrendingUp },
@@ -144,6 +144,7 @@ function Sidebar({ active, currentPath, setActive, open, close, user, onLogout }
   const [branchesLoaded, setBranchesLoaded] = useState(false);
   const [branchListOpen, setBranchListOpen] = useState(false);
   const branchListRef = useRef(null);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(selectedItem === 'accounts');
   const [transferMenuOpen, setTransferMenuOpen] = useState(selectedItem === 'transfers');
   const [refundMenuOpen, setRefundMenuOpen] = useState(selectedItem === 'refunds');
   const [deliveryPayablesMenuOpen, setDeliveryPayablesMenuOpen] = useState(selectedItem === 'delivery-payables');
@@ -152,6 +153,7 @@ function Sidebar({ active, currentPath, setActive, open, close, user, onLogout }
   const [chequeMenuOpen, setChequeMenuOpen] = useState(selectedItem === 'cheques');
   const [expenseMenuOpen, setExpenseMenuOpen] = useState(selectedItem === 'expenses');
   useEffect(() => {
+    if (selectedItem === 'accounts') setAccountMenuOpen(true);
     if (selectedItem === 'transfers') setTransferMenuOpen(true);
     if (selectedItem === 'refunds') setRefundMenuOpen(true);
     if (selectedItem === 'delivery-payables') setDeliveryPayablesMenuOpen(true);
@@ -220,7 +222,22 @@ function Sidebar({ active, currentPath, setActive, open, close, user, onLogout }
       <nav>
         {navGroups.map(group => <div className="nav-group" key={group.label}>
           <p>{group.label}</p>
-          {group.items.map(item => item.id === 'delivery-payables' ? <div className="nav-dropdown" key={item.id}>
+          {group.items.map(item => item.id === 'accounts' ? <div className="nav-dropdown" key={item.id}>
+            <button type="button" className={`nav-dropdown-toggle ${selectedItem === 'accounts' ? 'parent-active' : ''}`}
+              aria-expanded={accountMenuOpen} onClick={() => setAccountMenuOpen(value => !value)}>
+              <item.icon size={18}/><span>{item.label}</span><ChevronDown className={accountMenuOpen ? 'open' : ''} size={15}/>
+            </button>
+            {accountMenuOpen && <div className="nav-submenu">
+              {[{ href: pagePath('accounts'), label: 'Enabled accounts', icon: CheckCircle2 },
+                { href: pagePath('accounts', null, { view: 'disabled' }), label: 'Disabled accounts', icon: XCircle }].map(link => (
+                <AppLink key={link.href} href={link.href} onNavigate={close}
+                  className={currentPath === link.href ? 'active' : ''}
+                  aria-current={currentPath === link.href ? 'page' : undefined}>
+                  <link.icon size={14}/><span>{link.label}</span>
+                </AppLink>
+              ))}
+            </div>}
+          </div> : item.id === 'delivery-payables' ? <div className="nav-dropdown" key={item.id}>
             <button type="button" className={`nav-dropdown-toggle ${selectedItem === 'delivery-payables' ? 'parent-active' : ''}`} aria-expanded={deliveryPayablesMenuOpen} onClick={() => setDeliveryPayablesMenuOpen(value => !value)}><item.icon size={18}/><span>{item.label}</span><ChevronDown className={deliveryPayablesMenuOpen ? 'open' : ''} size={15}/></button>
             {deliveryPayablesMenuOpen && <div className="nav-submenu"><AppLink href={pagePath('delivery-payables')} className={active === 'delivery-payables' ? 'active' : ''} aria-current={active === 'delivery-payables' ? 'page' : undefined} onNavigate={close}><BadgeDollarSign size={14}/><span>Pay provider</span></AppLink><AppLink href={pagePath('delivery-payables-list')} className={active === 'delivery-payables-list' ? 'active' : ''} aria-current={active === 'delivery-payables-list' ? 'page' : undefined} onNavigate={close}><ReceiptText size={14}/><span>Payables list</span></AppLink></div>}
           </div> : item.id === 'refunds' ? <div className="nav-dropdown" key={item.id}>
@@ -240,7 +257,7 @@ function Sidebar({ active, currentPath, setActive, open, close, user, onLogout }
             {chequeMenuOpen && <div className="nav-submenu"><AppLink href={pagePath('cheques', null, { view: 'checking-accounts' })} className={currentPath === '/cheques/checking-accounts' || /^\/cheques\/checking-accounts\/[^/]+$/.test(currentPath) ? 'active' : ''} onNavigate={close}><Landmark size={14}/><span>Checking accounts</span></AppLink><AppLink href={pagePath('cheques')} className={currentPath === '/cheques' ? 'active' : ''} onNavigate={close}><ReceiptText size={14}/><span>Cheque list</span></AppLink><AppLink href={pagePath('cheques', null, { view: 'due' })} className={currentPath === '/cheques/due' || /^\/cheques\/banks\/[^/]+\/dues$/.test(currentPath) ? 'active' : ''} onNavigate={close}><CalendarDays size={14}/><span>Cheque due</span></AppLink><AppLink href={pagePath('cheques', null, { view: 'issues' })} className={currentPath === '/cheques/issues' ? 'active' : ''} onNavigate={close}><XCircle size={14}/><span>Cheque issues</span></AppLink><AppLink href={pagePath('cheques', null, { view: 'paid' })} className={currentPath === '/cheques/paid' || /^\/cheques\/paid\/[^/]+$/.test(currentPath) ? 'active' : ''} onNavigate={close}><CheckCircle2 size={14}/><span>Cheque paid</span></AppLink></div>}
           </div> : item.id === 'expenses' ? <div className="nav-dropdown expense-nav" key={item.id}>
             <button type="button" className={`nav-dropdown-toggle ${selectedItem === 'expenses' ? 'parent-active' : ''}`} aria-expanded={expenseMenuOpen} onClick={() => setExpenseMenuOpen(value => !value)}><item.icon size={18}/><span>{item.label}</span><ChevronDown className={expenseMenuOpen ? 'open' : ''} size={15}/></button>
-            {expenseMenuOpen && <div className="nav-submenu expense-nav-submenu"><AppLink href={pagePath('expenses', null, { view: 'chart-accounts' })} className={currentPath === '/expenses/chart-accounts' ? 'active' : ''} aria-current={currentPath === '/expenses/chart-accounts' ? 'page' : undefined} onNavigate={close}><FolderTree size={14}/><span>Chart of Accounts</span></AppLink><AppLink href={pagePath('expenses', null, { view: 'types' })} className={currentPath === '/expenses/types' ? 'active' : ''} aria-current={currentPath === '/expenses/types' ? 'page' : undefined} onNavigate={close}><Tags size={14}/><span>Expense Type</span></AppLink><AppLink href={pagePath('expenses', null, { view: 'categories' })} className={currentPath === '/expenses/categories' ? 'active' : ''} aria-current={currentPath === '/expenses/categories' ? 'page' : undefined} onNavigate={close}><TableProperties size={14}/><span>Expense Category</span></AppLink><AppLink href={pagePath('expenses', null, { view: 'items' })} className={currentPath === '/expenses/items' ? 'active' : ''} aria-current={currentPath === '/expenses/items' ? 'page' : undefined} onNavigate={close}><ReceiptText size={14}/><span>Expense</span></AppLink><AppLink href={pagePath('expenses', null, { view: 'ledger' })} className={currentPath === '/expenses' || currentPath === '/expenses/ledger' || currentPath === '/expenses/approvals' ? 'active' : ''} aria-current={currentPath === '/expenses' || currentPath === '/expenses/ledger' ? 'page' : undefined} onNavigate={close}><BadgeDollarSign size={14}/><span>Expense Transaction</span></AppLink></div>}
+            {expenseMenuOpen && <div className="nav-submenu expense-nav-submenu"><AppLink href={pagePath('expenses', null, { view: 'chart-accounts' })} className={currentPath === '/expenses/chart-accounts' ? 'active' : ''} aria-current={currentPath === '/expenses/chart-accounts' ? 'page' : undefined} onNavigate={close}><FolderTree size={14}/><span>Chart of Accounts</span></AppLink><AppLink href={pagePath('expenses', null, { view: 'types' })} className={currentPath === '/expenses/types' ? 'active' : ''} aria-current={currentPath === '/expenses/types' ? 'page' : undefined} onNavigate={close}><Tags size={14}/><span>Expense Type</span></AppLink><AppLink href={pagePath('expenses', null, { view: 'categories' })} className={currentPath === '/expenses/categories' ? 'active' : ''} aria-current={currentPath === '/expenses/categories' ? 'page' : undefined} onNavigate={close}><TableProperties size={14}/><span>Expense Category</span></AppLink><AppLink href={pagePath('expenses', null, { view: 'items' })} className={currentPath === '/expenses/items' ? 'active' : ''} aria-current={currentPath === '/expenses/items' ? 'page' : undefined} onNavigate={close}><ReceiptText size={14}/><span>Expense</span></AppLink><AppLink href={pagePath('expenses', null, { view: 'new' })} className={currentPath === '/expenses/new' ? 'active' : ''} aria-current={currentPath === '/expenses/new' ? 'page' : undefined} onNavigate={close}><Plus size={14}/><span>Add expense transaction</span></AppLink><AppLink href={pagePath('expenses', null, { view: 'ledger' })} className={currentPath === '/expenses' || currentPath === '/expenses/ledger' || currentPath === '/expenses/approvals' ? 'active' : ''} aria-current={currentPath === '/expenses' || currentPath === '/expenses/ledger' ? 'page' : undefined} onNavigate={close}><ReceiptText size={14}/><span>Expense transaction list</span></AppLink></div>}
           </div> : <AppLink href={pagePath(item.id)} key={item.id} className={selectedItem === item.id ? 'active' : ''} aria-current={selectedItem === item.id ? 'page' : undefined} onNavigate={close}>
             <item.icon size={18}/><span>{item.label}</span>{item.count && <em>{item.count}</em>}
           </AppLink>)}
@@ -2104,7 +2121,7 @@ function matchPaymentMethodKinds(type) {
   }[type] || [];
 }
 
-function AccountsPage({ onSelectAccount, onAddAccount }) {
+function AccountsPage({ enabled = true }) {
   const [accounts, setAccounts] = useState([]);
   const [paymentMethods, setPaymentMethods] = useState([]);
   const [userAccounts, setUserAccounts] = useState([]);
@@ -2152,7 +2169,7 @@ function AccountsPage({ onSelectAccount, onAddAccount }) {
     setLoading(true);
     setError(null);
     const request = loadEveryPage(page => {
-      const params = new URLSearchParams({ page: String(page) });
+      const params = new URLSearchParams({ page: String(page), active: enabled ? '1' : '0' });
       if (accountFilter) params.set('payment_method_id', accountFilter);
       return accountingApi.financialAccounts(`?${params.toString()}`);
     });
@@ -2168,7 +2185,7 @@ function AccountsPage({ onSelectAccount, onAddAccount }) {
       .catch(requestError => current && setError(requestError))
       .finally(() => current && setLoading(false));
     return () => { current = false; };
-  }, [authVersion, accountFilter, userAccountFilter]);
+  }, [authVersion, accountFilter, userAccountFilter, enabled]);
 
   const savingsTotal = accounts.filter(account => !account.isCredit).reduce((sum, account) => sum + account.availableMoneyBalance, 0);
   const creditLimitTotal = accounts.filter(account => account.isCredit).reduce((sum, account) => sum + (account.creditLimit || 0), 0);
@@ -2180,7 +2197,7 @@ function AccountsPage({ onSelectAccount, onAddAccount }) {
     || String(left.name || '').localeCompare(String(right.name || ''), 'en', { sensitivity: 'base' }));
 
   return <main className="content inner-page">
-    <div className="title-row"><div><p className="eyebrow">MONEY</p><h1>Financial accounts</h1><p>One source of truth for bank, cash, e-wallet, and credit accounts.</p></div><AppLink href={pagePath('accounts', null, { view: 'new' })} className="secondary-button"><Plus size={17}/>Add account</AppLink></div>
+    <div className="title-row"><div><p className="eyebrow">MONEY</p><h1>{enabled ? 'Enabled financial accounts' : 'Disabled financial accounts'}</h1></div><AppLink href={pagePath('accounts', null, { view: 'new' })} className="secondary-button"><Plus size={17}/>Add account</AppLink></div>
     <section className="account-filter" aria-label="Financial account filters">
       <div className="account-filter-control"><label htmlFor="payment-method-filter"><SlidersHorizontal size={16}/><span>Payment method</span></label><div className="filter-select-wrap"><select id="payment-method-filter" value={accountFilter} onChange={event => setAccountFilter(event.target.value)}><option value="">All payment methods</option>{paymentMethods.map(method => <option key={method.id} value={method.id}>{method.name}</option>)}</select><ChevronDown size={15}/></div></div>
       <div className="account-filter-control"><label htmlFor="user-account-filter"><UserRound size={16}/><span>User account</span></label><div className="filter-select-wrap"><select id="user-account-filter" value={userAccountFilter} onChange={event => setUserAccountFilter(event.target.value)}><option value="">All user accounts</option>{userAccounts.map(account => <option key={account.id} value={account.id}>{account.name || account.display_name || `User account ${account.id}`}</option>)}</select><ChevronDown size={15}/></div></div>
@@ -2191,17 +2208,23 @@ function AccountsPage({ onSelectAccount, onAddAccount }) {
     </section>}
     {loading && <section className="panel account-state"><RefreshCw className="spin" size={22}/><h2>Loading financial accounts…</h2><p>Fetching your latest posted balances.</p></section>}
     {!loading && error && <section className="panel account-state error-state"><CircleHelp size={24}/><h2>Financial accounts could not be loaded</h2><p>{error.status === 401 ? 'Your accounting API session is not authorized. Please ask an administrator to check the shared authentication setup.' : error.message || 'Could not load financial accounts.'}</p><button className="secondary-button" onClick={() => setAuthVersion(version => version + 1)}><RefreshCw size={16}/>Try again</button></section>}
-    {!loading && !error && accounts.length === 0 && <section className="panel account-state"><Landmark size={24}/><h2>{accountFilter || userAccountFilter ? 'No matching financial accounts' : 'No financial accounts yet'}</h2><p>{accountFilter || userAccountFilter ? 'Try a different payment method or user account.' : 'Add an account to start tracking current balances and credit limits.'}</p></section>}
+    {!loading && !error && accounts.length === 0 && <section className="panel account-state"><Landmark size={24}/><h2>{accountFilter || userAccountFilter ? 'No matching financial accounts' : enabled ? 'No enabled accounts' : 'No disabled accounts'}</h2>{(accountFilter || userAccountFilter) && <p>Try a different payment method or user account.</p>}</section>}
     {!loading && !error && accounts.length > 0 && <section className="financial-account-list panel" aria-label="Financial accounts list">
       <div className="financial-account-list-head" aria-hidden="true"><span>Account</span><span>Account holder</span><span>Account number</span><span>Balance ↓</span><span>Last updated</span><span/></div>
-      {sortedAccounts.map(a => <AppLink href={pagePath('accounts', a.id)} key={a.id} className={`financial-account-list-row ${a.isCredit ? 'credit' : 'cash'}`}>
-        <span className="financial-account-identity"><span className="account-logo large" style={{background:a.color}}>{a.initials}</span><span><small>{a.type}</small><strong>{a.name}</strong></span></span>
-        <span className="financial-account-list-holder"><small>Account holder</small><strong>{a.holderName}</strong></span>
-        <span className="financial-account-list-number"><small>Account number</small><strong>{a.accountNumber}</strong></span>
-        <span className="financial-account-list-balance"><small>{a.isCredit ? 'Outstanding balance' : 'Current balance'}</small><strong className={!a.isCredit && a.balance < 0 ? 'red' : ''}>{peso.format(a.currentBalance)}</strong>{a.isCredit && <em>Available {peso.format(a.availableBalance)}</em>}</span>
-        <span className="financial-account-list-updated"><small>Last updated</small><strong>{balanceUpdatedLabel(a.balanceUpdatedAt).replace(/^Updated\s+/i, '')}</strong></span>
-        <ChevronRight className="financial-account-list-arrow" size={18}/>
-      </AppLink>)}
+      {sortedAccounts.map(a => {
+        const identity = financialAccountListIdentity(a);
+        return <AppLink href={pagePath('accounts', a.id)} key={a.id} className="financial-account-list-row" data-account-kind={a.kind}>
+          <span className="financial-account-identity">
+            <span className="account-logo large">{a.initials}</span>
+            <span>{identity.typeLabel && <small>{identity.typeLabel}</small>}<strong title={identity.title}>{identity.title}</strong></span>
+          </span>
+          <span className="financial-account-list-holder"><small>Account holder</small><strong>{a.holderName}</strong></span>
+          <span className="financial-account-list-number"><small>Account number</small><strong>{a.accountNumber}</strong></span>
+          <span className="financial-account-list-balance"><small>{a.isCredit ? 'Outstanding balance' : 'Current balance'}</small><strong className={!a.isCredit && a.balance < 0 ? 'red' : ''}>{peso.format(a.currentBalance)}</strong>{a.isCredit && <em>Available {peso.format(a.availableBalance)}</em>}</span>
+          <span className="financial-account-list-updated"><small>Last updated</small><strong>{balanceUpdatedLabel(a.balanceUpdatedAt).replace(/^Updated\s+/i, '')}</strong></span>
+          <ChevronRight className="financial-account-list-arrow" size={18}/>
+        </AppLink>;
+      })}
     </section>}
   </main>;
 }
@@ -2329,7 +2352,7 @@ function AccountTransactionsPage({ accountId, onBack, onAdjust, onEdit }) {
   if (error && !account) return <main className="content inner-page"><AppLink href={pagePath('accounts')} className="back-button"><ArrowLeft size={16}/>Financial accounts</AppLink><section className="panel account-state error-state"><CircleHelp size={24}/><h2>Account history could not be loaded</h2><p>{error.message || 'Please try again.'}</p></section></main>;
 
   return <main className="content inner-page account-transactions-page">
-    <AppLink href={pagePath('accounts')} className="back-button"><ArrowLeft size={16}/>Financial accounts</AppLink>
+    <AppLink href={pagePath('accounts', null, { view: account.is_active === false ? 'disabled' : undefined })} className="back-button"><ArrowLeft size={16}/>Financial accounts</AppLink>
     <div className="title-row account-history-title"><div><p className="eyebrow">ACCOUNT PASSBOOK</p><h1>{account.name}</h1><p>{account.type}</p><p className="account-history-holder">Account holder name: <strong>{account.holderName}</strong></p><p className="account-history-number">Account number: <strong>{account.accountNumber}</strong></p><p className="account-history-branch">Managing branch: <strong>{managingBranchLabel}</strong></p></div><div className="account-history-actions"><AppLink href={pagePath('accounts', accountId, { view: 'edit' })} className="secondary-button"><Pencil size={15}/>Edit details</AppLink><AppLink href={pagePath('accounts', accountId, { view: 'adjustments' })} className="secondary-button"><SlidersHorizontal size={15}/>{account.isCredit ? 'Adjust amount due' : 'Adjust balance'}</AppLink><span className="account-logo history-logo" style={{background:account.color}}>{account.initials}</span></div></div>
     <section className="account-history-summary">
       <div><span>{account.isCredit ? 'Outstanding balance' : 'Current balance'}</span><strong className={!account.isCredit && account.currentBalance < 0 ? 'red' : ''}>{peso.format(account.currentBalance)}</strong></div>
@@ -2518,7 +2541,7 @@ function FinancialAccountEditPage({ accountId, onBack, onSaved, initialKind = ''
       const updated = isCreate
         ? await accountingApi.createFinancialAccount(payload)
         : await accountingApi.updateFinancialAccount(accountId, payload);
-      onSaved(updated?.data?.id || updated?.id || accountId);
+      onSaved(updated?.data?.id || updated?.id || accountId, payload.is_active);
     } catch (requestError) {
       if (isCreate && createdLedger?.id) {
         await accountingApi.deleteChartAccount(createdLedger.id).catch(() => null);
@@ -5484,6 +5507,10 @@ function App() {
       />;
     }
     if (active === 'accounts') {
+      if (currentPath === pagePath('accounts', null, { view: 'disabled' })) {
+        return <AccountsPage key="disabled" enabled={false}/>;
+      }
+      const returnToAccounts = (_id, enabled) => navigate('accounts', null, { view: enabled ? undefined : 'disabled' });
       const creatingAccount = currentPath === '/financial-accounts/new';
       const adjustmentAccountId = currentPath.match(/^\/financial-accounts\/([^/]+)\/adjustments$/)?.[1];
       const editAccountId = currentPath.match(/^\/financial-accounts\/([^/]+)\/edit$/)?.[1];
@@ -5498,14 +5525,14 @@ function App() {
       }
       if (editAccountId) {
         const decodedId = decodeURIComponent(editAccountId);
-        return <FinancialAccountEditPage accountId={decodedId} onBack={() => navigate('accounts', decodedId)} onSaved={() => navigate('accounts')}/>;
+        return <FinancialAccountEditPage accountId={decodedId} onBack={() => navigate('accounts', decodedId)} onSaved={returnToAccounts}/>;
       }
       if (creatingAccount) {
-        return <FinancialAccountEditPage onBack={() => navigate('accounts')} onSaved={() => navigate('accounts')}/>;
+        return <FinancialAccountEditPage onBack={() => navigate('accounts')} onSaved={returnToAccounts}/>;
       }
       return accountId
         ? <AccountTransactionsPage accountId={decodeURIComponent(accountId)} onBack={() => navigate('accounts')} onEdit={() => navigate('accounts', decodeURIComponent(accountId), { view: 'edit' })} onAdjust={() => navigate('accounts', decodeURIComponent(accountId), { view: 'adjustments' })}/>
-        : <AccountsPage onSelectAccount={id => navigate('accounts', id)} onAddAccount={() => navigate('accounts', null, { view: 'new' })}/>;
+        : <AccountsPage key="enabled"/>;
     }
     if (active === 'payments') return <PaymentsPage direction="out"/>;
     if (active === 'voided-payments') return <VoidedPaymentsPage/>;

@@ -62,6 +62,11 @@ export const bakingStoreApi = {
 export const accountingApi = {
   cashForecast: (params = '') => request(`/forecast/cash${params}`),
   collections: (params = '') => request(`/collections${params}`),
+  customerCredits: (params) => request(`/customer-credits?${params}`),
+  customerCreditHistory: (params) => request(`/customer-credits/history?${params}`),
+  customerCreditPaymentMethods: () => request('/customer-credits/payment-methods'),
+  customerCreditPaymentMethodHistory: (params) => request(`/customer-credits/payment-methods/history?${params}`),
+  customerCreditMovements: (params) => request(`/customer-credits/movements?${params}`),
   unidentifiedReceipts: (params = '') => request(`/unidentified-receipts${params}`),
   createUnidentifiedReceipt: (payload) => request('/unidentified-receipts', {
     method: 'POST',

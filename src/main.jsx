@@ -41,6 +41,11 @@ const UserAccountsWorkspace = lazy(() => import('./user-accounts.jsx'));
 const ChequesWorkspace = lazy(() => import('./cheques.jsx'));
 const ChequeDepositDialog = lazy(() => import('./cheques.jsx').then(module => ({ default: module.ChequeDepositDialog })));
 const VoidedPaymentsPage = lazy(() => import('./voided-payments.jsx'));
+const CustomerCreditPage = lazy(() => import('./customer-credit.jsx'));
+const CustomerCreditHistoryPage = lazy(() => import('./customer-credit.jsx').then(module => ({ default: module.CustomerCreditHistoryPage })));
+const CustomerCreditPaymentMethodsPage = lazy(() => import('./customer-credit.jsx').then(module => ({ default: module.CustomerCreditPaymentMethodsPage })));
+const CustomerCreditPaymentMethodHistoryPage = lazy(() => import('./customer-credit.jsx').then(module => ({ default: module.CustomerCreditPaymentMethodHistoryPage })));
+const CustomerCreditMovementsPage = lazy(() => import('./customer-credit.jsx').then(module => ({ default: module.CustomerCreditMovementsPage })));
 const ReconciliationWorkspace = lazy(() => import('./reconciliation.jsx'));
 
 const peso = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', maximumFractionDigits: 2 });
@@ -74,6 +79,11 @@ const standalonePageTitles = {
   'delivery-payables': 'Delivery payables',
   'delivery-payables-list': 'Delivery payables list',
   collections: 'Collections',
+  'customer-credit': 'Customer credit',
+  'customer-credit-history': 'Credit history',
+  'customer-credit-payment-methods': 'Credit by payment method',
+  'customer-credit-payment-method-history': 'Receiving account history',
+  'customer-credit-movements': 'All credit movements',
   payments: 'Payments',
   'voided-payments': 'Voided payments',
   'upcoming-dues': 'Upcoming dues',
@@ -84,6 +94,7 @@ const standalonePageTitles = {
 };
 
 function sidebarSelection(activePage) {
+  if (activePage.startsWith('customer-credit-')) return 'customer-credit';
   if (activePage === 'upcoming-dues') return 'payments';
   if (activePage === 'transfer-history') return 'transfers';
   if (activePage === 'refund-list') return 'refunds';
@@ -112,6 +123,7 @@ const navGroups = [
   ] },
   { label: 'Cash flow', items: [
     { id: 'collections', label: 'Collections', icon: ArrowDownLeft },
+    { id: 'customer-credit', label: 'Customer credit', icon: WalletCards },
     { id: 'payments', label: 'Payments', icon: BadgeDollarSign },
     { id: 'voided-payments', label: 'Voided payments', icon: RotateCcw },
   ] },
@@ -145,6 +157,9 @@ function Sidebar({ active, currentPath, setActive, open, close, user, onLogout }
   const [branchListOpen, setBranchListOpen] = useState(false);
   const branchListRef = useRef(null);
   const [accountMenuOpen, setAccountMenuOpen] = useState(selectedItem === 'accounts');
+  const customerCreditPage = active === 'customer-credit-history' ? 'customer-credit'
+    : ['customer-credit-payment-method-history', 'customer-credit-movements'].includes(active) ? 'customer-credit-payment-methods' : active;
+  const [customerCreditMenuOpen, setCustomerCreditMenuOpen] = useState(selectedItem === 'customer-credit');
   const [transferMenuOpen, setTransferMenuOpen] = useState(selectedItem === 'transfers');
   const [refundMenuOpen, setRefundMenuOpen] = useState(selectedItem === 'refunds');
   const [deliveryPayablesMenuOpen, setDeliveryPayablesMenuOpen] = useState(selectedItem === 'delivery-payables');
@@ -154,6 +169,7 @@ function Sidebar({ active, currentPath, setActive, open, close, user, onLogout }
   const [expenseMenuOpen, setExpenseMenuOpen] = useState(selectedItem === 'expenses');
   useEffect(() => {
     if (selectedItem === 'accounts') setAccountMenuOpen(true);
+    if (selectedItem === 'customer-credit') setCustomerCreditMenuOpen(true);
     if (selectedItem === 'transfers') setTransferMenuOpen(true);
     if (selectedItem === 'refunds') setRefundMenuOpen(true);
     if (selectedItem === 'delivery-payables') setDeliveryPayablesMenuOpen(true);
@@ -233,6 +249,21 @@ function Sidebar({ active, currentPath, setActive, open, close, user, onLogout }
                 <AppLink key={link.href} href={link.href} onNavigate={close}
                   className={currentPath === link.href ? 'active' : ''}
                   aria-current={currentPath === link.href ? 'page' : undefined}>
+                  <link.icon size={14}/><span>{link.label}</span>
+                </AppLink>
+              ))}
+            </div>}
+          </div> : item.id === 'customer-credit' ? <div className="nav-dropdown" key={item.id}>
+            <button type="button" className={`nav-dropdown-toggle ${selectedItem === 'customer-credit' ? 'parent-active' : ''}`}
+              aria-expanded={customerCreditMenuOpen} onClick={() => setCustomerCreditMenuOpen(value => !value)}>
+              <item.icon size={18}/><span>{item.label}</span><ChevronDown className={customerCreditMenuOpen ? 'open' : ''} size={15}/>
+            </button>
+            {customerCreditMenuOpen && <div className="nav-submenu">
+              {[{ id: 'customer-credit-payment-methods', label: 'Credit by payment method', icon: FileBarChart },
+                { id: 'customer-credit', label: 'Customer balances', icon: Users }].map(link => (
+                <AppLink key={link.id} href={pagePath(link.id)} onNavigate={close}
+                  className={customerCreditPage === link.id ? 'active' : ''}
+                  aria-current={active === link.id ? 'page' : undefined}>
                   <link.icon size={14}/><span>{link.label}</span>
                 </AppLink>
               ))}
@@ -334,8 +365,6 @@ function Dashboard({ onNavigate }) {
   const [duePaymentMethodType, setDuePaymentMethodType] = useState('');
   const [dueInstitutionId, setDueInstitutionId] = useState('');
   const [dueFilterOptions, setDueFilterOptions] = useState({ paymentMethods: [], institutions: [] });
-  const [recentActivity, setRecentActivity] = useState(null);
-  const [recentActivityError, setRecentActivityError] = useState('');
 
   useEffect(() => {
     let current = true;
@@ -448,20 +477,6 @@ function Dashboard({ onNavigate }) {
     return () => { current = false; };
   }, [dayFrom, dayTo, duePaymentMethodType, dueInstitutionId]);
 
-  useEffect(() => {
-    let current = true;
-    setRecentActivity(null);
-    setRecentActivityError('');
-    accountingApi.dashboardRecentActivity(`?day_from=${dayFrom}&day_to=${dayTo}&as_of=${dayTo}&limit=10`)
-      .then(result => {
-        if (current) setRecentActivity(result);
-      })
-      .catch(error => {
-        if (current) setRecentActivityError(error.message || 'Recent activity could not be loaded.');
-      });
-    return () => { current = false; };
-  }, [dayFrom, dayTo]);
-
   const changeDay = amount => {
     const next = new Date(`${selectedDay}T00:00:00`);
     next.setDate(next.getDate() + amount);
@@ -505,7 +520,6 @@ function Dashboard({ onNavigate }) {
   const isToday = dayFrom === dayTo && dayTo === localIsoDate(new Date());
   const periodLabel = isToday ? `Today · ${shortDate(dayTo, true)}` : shortDate(dayTo, true);
   const selectedDayHeading = new Intl.DateTimeFormat('en-PH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${selectedDay}T00:00:00`)).toUpperCase();
-  const activityCount = Number(recentActivity?.total ?? recentActivity?.data?.length ?? 0);
   const hasDueFilters = Boolean(duePaymentMethodType || dueInstitutionId);
 
   return <main className="content">
@@ -552,20 +566,6 @@ function Dashboard({ onNavigate }) {
         })}</div>}
       </article>
     </section>
-
-    <section className="panel activity-panel daily-activity-panel">
-        <div className="panel-head"><div><h2>Activity on this day</h2><p>Posted payments, collections, refunds, and transfers across every branch</p></div><span className="activity-count">{activityCount} transaction{activityCount === 1 ? '' : 's'}</span></div>
-        {recentActivityError ? <div className="dashboard-panel-state error-state"><CircleHelp size={19}/><span>{recentActivityError}</span></div> : !recentActivity ? <div className="dashboard-panel-state"><RefreshCw className="spin" size={19}/><span>Loading daily activity…</span></div> : recentActivity.data?.length === 0 ? <div className="dashboard-panel-state daily-clear-state"><Activity size={22}/><strong>No activity recorded</strong><span>There are no posted transactions for {shortDate(selectedDay, true)}.</span></div> : <div className="activity-list">{(recentActivity.data || []).map(item => {
-          const amount = Number(item.amount || 0);
-          const isInflow = item.type === 'in';
-          const displayAmount = item.type === 'out' ? -Math.abs(amount) : amount;
-          return <div className="activity-row" key={item.id}>
-            <div className={`activity-icon ${item.type}`}>{isInflow ? <ArrowDownLeft size={17}/> : item.type === 'out' ? <ArrowUpRight size={17}/> : item.type === 'card' ? <CreditCard size={17}/> : item.type === 'cheque' ? <Banknote size={17}/> : <ArrowLeftRight size={17}/>}</div>
-            <div className="activity-info"><strong>{item.title || 'Account activity'}</strong><span>{item.meta || item.account || '—'}</span></div>
-            <div className="activity-amount"><strong className={isInflow && amount > 0 ? 'green' : ''}>{isInflow && amount > 0 ? '+' : ''}{money(displayAmount, item.currency || 'PHP')}</strong><span>{item.time || calendarDate(item.activity_date)}</span></div>
-          </div>;
-        })}</div>}
-      </section>
   </main>;
 }
 
@@ -5536,6 +5536,11 @@ function App() {
     }
     if (active === 'payments') return <PaymentsPage direction="out"/>;
     if (active === 'voided-payments') return <VoidedPaymentsPage/>;
+    if (active === 'customer-credit') return <CustomerCreditPage/>;
+    if (active === 'customer-credit-history') return <CustomerCreditHistoryPage key={window.location.search}/>;
+    if (active === 'customer-credit-payment-methods') return <CustomerCreditPaymentMethodsPage/>;
+    if (active === 'customer-credit-payment-method-history') return <CustomerCreditPaymentMethodHistoryPage key={window.location.search}/>;
+    if (active === 'customer-credit-movements') return <CustomerCreditMovementsPage key={window.location.search}/>;
     if (active === 'refunds') return <CustomerRefundsPage onViewList={() => navigate('refund-list')}/>;
     if (active === 'refund-list') return <CustomerRefundListPage onNewRefund={() => navigate('refunds')}/>;
     if (active === 'upcoming-dues') return <UpcomingDuesPage/>;

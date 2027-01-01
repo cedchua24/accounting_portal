@@ -1,0 +1,34 @@
+.customer-credit-page .panel { overflow: hidden; }
+.credit-toolbar, .credit-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px;
+  padding: 18px 22px;
+}
+.credit-toolbar label { display: grid; gap: 6px; flex: 0 1 240px; font-size: 12px; font-weight: 700; }
+.credit-toolbar input, .credit-toolbar select {
+  min-height: 38px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+.credit-total { display: grid; gap: 3px; margin-inline-start: auto; }
+.credit-total span { font-size: 12px; }
+.credit-total strong { font-size: 20px; color: #165c4e; }
+.credit-state { margin: 0; padding: 32px 22px; text-align: center; }
+.customer-credit-scroll { overflow-x: auto; }
+.customer-credit-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.customer-credit-table th, .customer-credit-table td { padding: 12px 22px; text-align: left; border-top: 1px solid var(--line); }
+.customer-credit-table thead th { background: #f2f7f6; font-size: 11px; white-space: nowrap; }
+.credit-history .credit-total { margin-inline-start: 0; }
+.credit-history .customer-credit-table td { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.credit-increase { color: #16674f; }
+.credit-decrease { color: #963641; }
+.credit-pagination { justify-content: flex-end; align-items: center; }
+.credit-title-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.credit-history-note { margin: 12px 0 0; font-size: 12px; }
